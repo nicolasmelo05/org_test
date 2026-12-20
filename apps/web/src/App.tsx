@@ -4,6 +4,7 @@ import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
 import { roleLabel } from './labels';
 import { CasesPage } from './pages/CasesPage';
 import { LivePage } from './pages/LivePage';
+import { LiveRunPage } from './pages/LiveRunPage';
 import { PlanPage } from './pages/PlanPage';
 import { PlansPage } from './pages/PlansPage';
 import { RunPage } from './pages/RunPage';
@@ -63,6 +64,7 @@ export function App() {
         <Routes>
           <Route path="/" element={<Navigate to="/live" replace />} />
           <Route path="/live" element={<LivePage />} />
+          <Route path="/live/:id" element={<LiveRunPage />} />
           <Route path="/runs" element={<RunsPage />} />
           <Route path="/runs/:id" element={<RunPage />} />
           <Route path="/plans" element={<PlansPage />} />

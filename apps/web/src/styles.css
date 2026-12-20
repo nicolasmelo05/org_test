@@ -740,3 +740,46 @@ fieldset {
     overflow-x: auto;
   }
 }
+
+/* Painel ao vivo: cartão clicável e detalhe da execução */
+.clickable-card {
+  cursor: pointer;
+  transition:
+    box-shadow 0.15s,
+    border-color 0.15s;
+}
+.clickable-card:hover {
+  border-color: #b8c4d2;
+  box-shadow: 0 2px 10px rgba(20, 30, 50, 0.08);
+}
+.card-more {
+  margin: 12px 0 0;
+  color: var(--primary);
+  font-weight: 600;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 12px;
+}
+.chip {
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--text);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.chip:hover {
+  background: #f1f4f8;
+}
+.chip-on {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+.chip-on:hover {
+  background: var(--primary);
+}

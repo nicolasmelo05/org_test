@@ -1,12 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import type { LiveBoard } from '@test-hub/shared';
 import { api } from '../api';
-import { Empty, PlatformBadge, StackedBar, StatusBadge, StatusLegend } from '../components/ui';
-import { modeLabel, timeAgo } from '../labels';
+import { Empty, PlatformBadge, StackedBar, StatusLegend } from '../components/ui';
+import { modeLabel } from '../labels';
 
 /** Painel para QA, PO e líder acompanharem em tempo real. Atualiza sozinho via SSE. */
 export function LivePage() {
+  const navigate = useNavigate();
   const { data, isLoading } = useQuery({
     queryKey: ['live'],
     queryFn: () => api.get<LiveBoard>('/api/live'),
@@ -30,10 +31,14 @@ export function LivePage() {
       ) : (
         <div className="cards">
           {data.runs.map((run) => (
-            <section key={run.id} className="panel card">
+            <section
+              key={run.id}
+              className="panel card clickable-card"
+              onClick={() => navigate(`/live/${run.id}`)}
+            >
               <div className="card-head">
                 <div>
-                  <Link to={`/runs/${run.id}`}>
+                  <Link to={`/live/${run.id}`}>
                     <h2>{run.name}</h2>
                   </Link>
                   <p className="muted small">
@@ -66,31 +71,11 @@ export function LivePage() {
                   ))}
                 </ul>
               )}
+              <p className="card-more small">Ver detalhes da execução →</p>
             </section>
           ))}
         </div>
       )}
-
-      <section className="panel">
-        <h2>Atividade recente</h2>
-        {data.activity.length === 0 ? (
-          <Empty>Sem atividade ainda.</Empty>
-        ) : (
-          <ul className="activity">
-            {data.activity.map((entry, index) => (
-              <li key={`${entry.at}-${index}`}>
-                <span className="muted small">{timeAgo(entry.at)}</span>
-                <span>
-                  <strong>{entry.user.name}</strong> marcou{' '}
-                  <span className="mono">{entry.caseCode}</span> {entry.caseTitle}
-                </span>
-                <PlatformBadge platform={entry.platform} />
-                <StatusBadge status={entry.toStatus} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
     </div>
   );
 }
