@@ -1,0 +1,32 @@
+# Requisitos (resumo)
+
+Versão completa e viva: documento "Requisitos: gerenciador de planos de teste" (Claude Docs).
+
+## Contexto
+
+O time de QA usava uma plataforma interna descontinuada e hoje trabalha em planilha. Plataformas
+testadas: Android e iOS. Usuários: QA, PO e líder. Hospedagem prevista: um PC antigo dentro da
+Intelbras. Sem Jira por enquanto.
+
+## Decisões
+
+- **TC**: ID gerado pelo sistema (`TC-0001`), título curto, cenário, o que fazer, pré-condição,
+  resultado esperado, prioridade, tags e pasta.
+- **Prioridade**: highest, high, medium, low, lowest. `highest` = fluxos principais do app, que
+  sempre devem funcionar. Os demais níveis serão definidos depois.
+- **Tags** são vivas: testador e admin criam, renomeiam e removem a qualquer momento.
+- **Planos** salvos, editáveis e reutilizáveis. Montagem TC a TC, por pasta, por filtro de
+  tag/prioridade, ou combinando.
+- **Execução**: resultado separado por plataforma ou único (quem cria decide). Cada TC guarda
+  status, observações, quem executou e histórico de mudanças.
+- **Encerramento**: só quando todos os TCs estão "cumpridos": Passou, Falhou, Bloqueado e
+  Não se aplica. Não executado, Em andamento e Pulado não contam.
+- **Permissões**: admin (único que apaga), testador, espectador (somente leitura). PO e líder
+  podem ser admin.
+- **Painel ao vivo** sem limite de espectadores.
+
+## Questões em aberto
+
+- Formato da planilha atual (para importação) e se o ID antigo é mantido como referência.
+- "Bloqueado" conta como cumprido? (assumido que sim)
+- Qual PC será usado e quem na TI autoriza.
