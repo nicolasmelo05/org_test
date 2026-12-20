@@ -1,0 +1,33 @@
+{
+  "name": "test-hub",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Gerenciador de planos de teste: casos de teste, planos, execuções e painel ao vivo.",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,green \"npm run dev -w @test-hub/api\" \"npm run dev -w @test-hub/web\"",
+    "build": "npm run build -w @test-hub/web",
+    "start": "npm run start -w @test-hub/api",
+    "seed": "npm run seed -w @test-hub/api",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "concurrently": "^10.1.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.76.0"
+  }
+}
