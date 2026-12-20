@@ -1,0 +1,393 @@
+import {
+  RESULT_STATUSES,
+  formatCaseCode,
+  isDone,
+  type ActivityEntry,
+  type CaseSnapshot,
+  type HistoryEntry,
+  type ItemPatch,
+  type ItemPlatform,
+  type LiveBoard,
+  type ResultStatus,
+  type Run,
+  type RunInput,
+  type RunItem,
+  type RunMode,
+  type RunProgress,
+  type RunSummary,
+  type StatusCounts,
+  type User,
+} from '@test-hub/shared';
+import { all, exec, get, now, transaction, type Db } from '../db';
+import type { EventHub } from '../events';
+import { HttpError, notFound } from '../http';
+
+// ---------------------------------------------------------------------------
+// Leitura
+// ---------------------------------------------------------------------------
+
+interface RunRow {
+  id: number;
+  plan_id: number | null;
+  plan_name: string;
+  name: string;
+  build_version: string;
+  mode: RunMode;
+  status: 'open' | 'closed';
+  created_at: string;
+  closed_at: string | null;
+  creator_id: number | null;
+  creator_name: string | null;
+}
+
+const RUN_SELECT = `SELECT r.*, u.id AS creator_id, u.name AS creator_name
+  FROM runs r LEFT JOIN users u ON u.id = r.created_by`;
+
+const emptyCounts = (): StatusCounts =>
+  Object.fromEntries(RESULT_STATUSES.map((s) => [s, 0])) as StatusCounts;
+
+function progressFor(db: Db, runId: number): RunProgress {
+  const counts = emptyCounts();
+  const rows = all<{ status: ResultStatus; n: number }>(
+    db,
+    'SELECT status, COUNT(*) AS n FROM run_items WHERE run_id = ? GROUP BY status',
+    runId,
+  );
+  for (const row of rows) counts[row.status] = row.n;
+  const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
+  const done = RESULT_STATUSES.filter(isDone).reduce((sum, s) => sum + counts[s], 0);
+  return {
+    total,
+    done,
+    percent: total === 0 ? 0 : Math.round((done / total) * 100),
+    counts,
+    canClose: total > 0 && done === total,
+  };
+}
+
+const toSummary = (db: Db, row: RunRow): RunSummary => ({
+  id: row.id,
+  planId: row.plan_id,
+  planName: row.plan_name,
+  name: row.name,
+  buildVersion: row.build_version,
+  mode: row.mode,
+  status: row.status,
+  createdBy:
+    row.creator_id && row.creator_name ? { id: row.creator_id, name: row.creator_name } : null,
+  createdAt: row.created_at,
+  closedAt: row.closed_at,
+  progress: progressFor(db, row.id),
+});
+
+interface ItemRow {
+  id: number;
+  run_id: number;
+  case_id: number | null;
+  platform: ItemPlatform;
+  snapshot: string;
+  status: ResultStatus;
+  executed_at: string | null;
+  notes: string;
+  bug_ref: string;
+  updated_at: string;
+  assignee_id: number | null;
+  assignee_name: string | null;
+  executor_id: number | null;
+  executor_name: string | null;
+}
+
+const ITEM_SELECT = `SELECT i.*, a.id AS assignee_id, a.name AS assignee_name,
+    e.id AS executor_id, e.name AS executor_name
+  FROM run_items i
+  LEFT JOIN users a ON a.id = i.assignee_id
+  LEFT JOIN users e ON e.id = i.executed_by`;
+
+const toItem = (row: ItemRow): RunItem => ({
+  id: row.id,
+  runId: row.run_id,
+  caseId: row.case_id,
+  platform: row.platform,
+  snapshot: JSON.parse(row.snapshot) as CaseSnapshot,
+  status: row.status,
+  assignee:
+    row.assignee_id && row.assignee_name ? { id: row.assignee_id, name: row.assignee_name } : null,
+  executedBy:
+    row.executor_id && row.executor_name ? { id: row.executor_id, name: row.executor_name } : null,
+  executedAt: row.executed_at,
+  notes: row.notes,
+  bugRef: row.bug_ref,
+  updatedAt: row.updated_at,
+});
+
+export function listRuns(db: Db): RunSummary[] {
+  return all<RunRow>(db, `${RUN_SELECT} ORDER BY r.id DESC`).map((row) => toSummary(db, row));
+}
+
+export function getRun(db: Db, id: number): Run {
+  const row = get<RunRow>(db, `${RUN_SELECT} WHERE r.id = ?`, id);
+  if (!row) throw notFound('Execução');
+  const items = all<ItemRow>(db, `${ITEM_SELECT} WHERE i.run_id = ? ORDER BY i.position, i.id`, id);
+  return { ...toSummary(db, row), items: items.map(toItem) };
+}
+
+export function getItemHistory(db: Db, runId: number, itemId: number): HistoryEntry[] {
+  if (!get(db, 'SELECT id FROM run_items WHERE id = ? AND run_id = ?', itemId, runId)) {
+    throw notFound('Item');
+  }
+  return all<{
+    id: number;
+    item_id: number;
+    from_status: ResultStatus;
+    to_status: ResultStatus;
+    at: string;
+    user_id: number;
+    user_name: string;
+  }>(
+    db,
+    `SELECT h.id, h.item_id, h.from_status, h.to_status, h.at, u.id AS user_id, u.name AS user_name
+       FROM run_item_history h JOIN users u ON u.id = h.user_id
+      WHERE h.item_id = ? ORDER BY h.id DESC`,
+    itemId,
+  ).map((h) => ({
+    id: h.id,
+    itemId: h.item_id,
+    fromStatus: h.from_status,
+    toStatus: h.to_status,
+    at: h.at,
+    user: { id: h.user_id, name: h.user_name },
+  }));
+}
+
+/** Dados do painel ao vivo: execuções abertas, quem está testando o quê e atividade recente. */
+export function liveBoard(db: Db): LiveBoard {
+  const runs = all<RunRow>(db, `${RUN_SELECT} WHERE r.status = 'open' ORDER BY r.id DESC`).map(
+    (row) => {
+      const inProgress = all<ItemRow>(
+        db,
+        `${ITEM_SELECT} WHERE i.run_id = ? AND i.status = 'in_progress' ORDER BY i.updated_at DESC`,
+        row.id,
+      ).map(toItem);
+      return { ...toSummary(db, row), inProgress };
+    },
+  );
+  const activity = all<{
+    at: string;
+    to_status: ResultStatus;
+    user_id: number;
+    user_name: string;
+    item_id: number;
+    platform: ItemPlatform;
+    snapshot: string;
+    run_id: number;
+    run_name: string;
+  }>(
+    db,
+    `SELECT h.at, h.to_status, u.id AS user_id, u.name AS user_name, i.id AS item_id,
+            i.platform, i.snapshot, r.id AS run_id, r.name AS run_name
+       FROM run_item_history h
+       JOIN run_items i ON i.id = h.item_id
+       JOIN runs r ON r.id = i.run_id
+       JOIN users u ON u.id = h.user_id
+      ORDER BY h.id DESC LIMIT 20`,
+  ).map((a): ActivityEntry => {
+    const snapshot = JSON.parse(a.snapshot) as CaseSnapshot;
+    return {
+      at: a.at,
+      runId: a.run_id,
+      runName: a.run_name,
+      itemId: a.item_id,
+      caseCode: snapshot.code,
+      caseTitle: snapshot.title,
+      platform: a.platform,
+      toStatus: a.to_status,
+      user: { id: a.user_id, name: a.user_name },
+    };
+  });
+  return { runs, activity };
+}
+
+// ---------------------------------------------------------------------------
+// Escrita
+// ---------------------------------------------------------------------------
+
+interface PlanCaseRow {
+  id: number;
+  title: string;
+  scenario: string;
+  preconditions: string;
+  steps: string;
+  expected: string;
+  priority: CaseSnapshot['priority'];
+  platform: 'android' | 'ios' | 'both';
+}
+
+/**
+ * Cria a execução de um plano. Cada TC vira um ou mais itens com uma cópia (snapshot)
+ * do texto naquele momento: editar o TC depois não altera execuções já criadas.
+ *  - modo "single": um item por TC (resultado único);
+ *  - modo "separate": um item por plataforma do TC (Android e/ou iOS).
+ */
+export function createRun(db: Db, input: RunInput, user: User, hub: EventHub): Run {
+  const plan = get<{ id: number; name: string }>(
+    db,
+    'SELECT id, name FROM plans WHERE id = ?',
+    input.planId,
+  );
+  if (!plan) throw new HttpError(400, 'Plano inválido.');
+
+  const cases = all<PlanCaseRow>(
+    db,
+    `SELECT c.id, c.title, c.scenario, c.preconditions, c.steps, c.expected, c.priority, c.platform
+       FROM plan_cases pc JOIN test_cases c ON c.id = pc.case_id
+      WHERE pc.plan_id = ? AND c.status != 'obsolete' ORDER BY pc.position`,
+    plan.id,
+  );
+  if (cases.length === 0) throw new HttpError(400, 'O plano não tem TCs ativos para executar.');
+
+  const runId = transaction(db, () => {
+    const stamp = now();
+    const { lastInsertRowid } = exec(
+      db,
+      `INSERT INTO runs (plan_id, plan_name, name, build_version, mode, created_by, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      plan.id,
+      plan.name,
+      input.name,
+      input.buildVersion,
+      input.mode,
+      user.id,
+      stamp,
+    );
+    const id = Number(lastInsertRowid);
+    let position = 0;
+    for (const c of cases) {
+      const tags = all<{ name: string }>(
+        db,
+        `SELECT t.name FROM case_tags ct JOIN tags t ON t.id = ct.tag_id
+          WHERE ct.case_id = ? ORDER BY t.name COLLATE NOCASE`,
+        c.id,
+      ).map((t) => t.name);
+      const snapshot: CaseSnapshot = {
+        code: formatCaseCode(c.id),
+        title: c.title,
+        scenario: c.scenario,
+        preconditions: c.preconditions,
+        steps: c.steps,
+        expected: c.expected,
+        priority: c.priority,
+        tags,
+      };
+      const platforms: ItemPlatform[] =
+        input.mode === 'single'
+          ? ['any']
+          : c.platform === 'both'
+            ? ['android', 'ios']
+            : [c.platform];
+      for (const platform of platforms) {
+        exec(
+          db,
+          `INSERT INTO run_items (run_id, case_id, platform, snapshot, position, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+          id,
+          c.id,
+          platform,
+          JSON.stringify(snapshot),
+          position++,
+          stamp,
+        );
+      }
+    }
+    return id;
+  });
+  hub.publish({ type: 'run-changed', runId });
+  return getRun(db, runId);
+}
+
+export function updateItem(
+  db: Db,
+  runId: number,
+  itemId: number,
+  patch: ItemPatch,
+  user: User,
+  hub: EventHub,
+): RunItem {
+  const run = get<{ status: string }>(db, 'SELECT status FROM runs WHERE id = ?', runId);
+  if (!run) throw notFound('Execução');
+  const item = get<{ status: ResultStatus }>(
+    db,
+    'SELECT status FROM run_items WHERE id = ? AND run_id = ?',
+    itemId,
+    runId,
+  );
+  if (!item) throw notFound('Item');
+  if (run.status === 'closed') throw new HttpError(409, 'A execução já foi encerrada.');
+
+  if (patch.assigneeId) {
+    if (!get(db, 'SELECT id FROM users WHERE id = ?', patch.assigneeId)) {
+      throw new HttpError(400, 'Responsável inválido.');
+    }
+  }
+
+  transaction(db, () => {
+    const stamp = now();
+    if (patch.status !== undefined && patch.status !== item.status) {
+      exec(
+        db,
+        `INSERT INTO run_item_history (item_id, from_status, to_status, user_id, at)
+         VALUES (?, ?, ?, ?, ?)`,
+        itemId,
+        item.status,
+        patch.status,
+        user.id,
+        stamp,
+      );
+      const reset = patch.status === 'not_executed';
+      exec(
+        db,
+        'UPDATE run_items SET status = ?, executed_by = ?, executed_at = ? WHERE id = ?',
+        patch.status,
+        reset ? null : user.id,
+        reset ? null : stamp,
+        itemId,
+      );
+    }
+    if (patch.notes !== undefined)
+      exec(db, 'UPDATE run_items SET notes = ? WHERE id = ?', patch.notes, itemId);
+    if (patch.bugRef !== undefined)
+      exec(db, 'UPDATE run_items SET bug_ref = ? WHERE id = ?', patch.bugRef, itemId);
+    if (patch.assigneeId !== undefined) {
+      exec(db, 'UPDATE run_items SET assignee_id = ? WHERE id = ?', patch.assigneeId, itemId);
+    }
+    exec(db, 'UPDATE run_items SET updated_at = ? WHERE id = ?', stamp, itemId);
+  });
+  hub.publish({ type: 'run-changed', runId });
+
+  const row = get<ItemRow>(db, `${ITEM_SELECT} WHERE i.id = ?`, itemId) as ItemRow;
+  return toItem(row);
+}
+
+/** Só encerra quando todos os itens foram cumpridos (ver DONE_STATUSES). */
+export function closeRun(db: Db, runId: number, hub: EventHub): Run {
+  const run = get<{ status: string }>(db, 'SELECT status FROM runs WHERE id = ?', runId);
+  if (!run) throw notFound('Execução');
+  if (run.status === 'closed') throw new HttpError(409, 'A execução já foi encerrada.');
+
+  const progress = progressFor(db, runId);
+  if (!progress.canClose) {
+    const pending = progress.total - progress.done;
+    throw new HttpError(
+      409,
+      `Ainda faltam ${pending} TC(s) para cumprir: ${progress.counts.not_executed} não executado(s), ` +
+        `${progress.counts.in_progress} em andamento e ${progress.counts.skipped} pulado(s).`,
+    );
+  }
+  exec(db, `UPDATE runs SET status = 'closed', closed_at = ? WHERE id = ?`, now(), runId);
+  hub.publish({ type: 'run-changed', runId });
+  return getRun(db, runId);
+}
+
+export function deleteRun(db: Db, runId: number, hub: EventHub): void {
+  if (exec(db, 'DELETE FROM runs WHERE id = ?', runId).changes === 0) throw notFound('Execução');
+  hub.publish({ type: 'run-changed', runId });
+}
