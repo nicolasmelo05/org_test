@@ -12,6 +12,7 @@ import { api } from '../api';
 import { folderOptions, useFolders, useTags } from '../hooks';
 import { caseStatusLabel, platformLabel, priorityLabel } from '../labels';
 import { useSession } from '../session';
+import { CaseHistory } from './CaseHistory';
 import { ErrorNote, Modal } from './ui';
 
 type Draft = Omit<CaseInput, 'tagIds'> & { tagIds: number[] };
@@ -241,6 +242,8 @@ export function CaseModal({
             </span>
           </div>
         </fieldset>
+
+        {testCase && <CaseHistory caseId={testCase.id} />}
 
         <ErrorNote error={error} />
 

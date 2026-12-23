@@ -9,6 +9,7 @@ import {
   type RunItem,
 } from '@test-hub/shared';
 import { api } from '../api';
+import { CaseHistory } from '../components/CaseHistory';
 import {
   Empty,
   ErrorNote,
@@ -71,7 +72,7 @@ function ItemInfo({ run, item }: { run: Run; item: RunItem }) {
             </p>
           )}
           <p>
-            <strong>Histórico</strong>
+            <strong>Mudanças nesta execução</strong>
           </p>
           {history.length === 0 ? (
             <p className="muted small">Sem alterações ainda.</p>
@@ -89,6 +90,7 @@ function ItemInfo({ run, item }: { run: Run; item: RunItem }) {
           )}
         </div>
       </div>
+      {item.caseId && <CaseHistory caseId={item.caseId} currentRunId={run.id} />}
     </div>
   );
 }

@@ -176,3 +176,59 @@ test('mudanças publicam eventos para o painel ao vivo', async () => {
   assert.ok(events.includes('data-changed'));
   void env;
 });
+
+test('histórico do TC mostra as 5 últimas versões, com o resultado mais recente de cada plataforma', async () => {
+  const env = setup();
+  const { call, tester } = env;
+  const { plan, both } = await planWithCases(env);
+
+  const run = async (buildVersion: string, android?: string, ios?: string) => {
+    const created = (
+      await call('POST', '/api/runs', {
+        as: tester,
+        body: { planId: plan.id, name: `Smoke ${buildVersion}`, buildVersion, mode: 'separate' },
+      })
+    ).json;
+    const items = created.items.filter((i: { caseId: number }) => i.caseId === both);
+    for (const [index, status] of [android, ios].entries()) {
+      if (!status) continue;
+      await call('PATCH', `/api/runs/${created.id}/items/${items[index].id}`, {
+        as: tester,
+        body: { status },
+      });
+      await new Promise((resolve) => setTimeout(resolve, 2));
+    }
+  };
+  const history = async () =>
+    (await call('GET', `/api/cases/${both}/history`)).json.map(
+      (v: { version: string; results: { platform: string; status: string }[] }) => [
+        v.version,
+        ...v.results.map((r) => `${r.platform}:${r.status}`),
+      ],
+    );
+
+  assert.deepEqual(await history(), []);
+
+  await run('1.0', 'passed', 'passed');
+  await run('2.0', 'failed', 'passed');
+  await run('2.0', 'passed'); // reteste na mesma versão: troca só o Android
+  await run('3.0', 'blocked', 'skipped'); // pulado não é resultado
+  await run('', 'failed'); // sem versão: aparece com o nome da execução
+  await run('4.0', 'in_progress'); // ainda sem resultado: não ocupa uma das 5 vagas
+  await run('5.0', 'passed');
+  assert.deepEqual(await history(), [
+    ['5.0', 'android:passed'],
+    ['Smoke', 'android:failed'],
+    ['3.0', 'android:blocked'],
+    ['2.0', 'android:passed', 'ios:passed'],
+    ['1.0', 'android:passed', 'ios:passed'],
+  ]);
+
+  await run('6.0', 'failed');
+  const latest = await history();
+  assert.equal(latest.length, 5);
+  assert.deepEqual(latest[0], ['6.0', 'android:failed']);
+  assert.ok(!latest.some(([version]: string[]) => version === '1.0'));
+
+  assert.equal((await call('GET', '/api/cases/999/history')).status, 404);
+});

@@ -214,6 +214,27 @@ export interface HistoryEntry {
   at: string;
 }
 
+/** Quantas versões do app aparecem no histórico de um TC. */
+export const CASE_HISTORY_VERSIONS = 5;
+
+/** Resultado mais recente de um TC em uma plataforma, dentro de uma versão. */
+export interface CaseVersionResult {
+  runId: number;
+  runName: string;
+  platform: ItemPlatform;
+  status: ResultStatus;
+  executedBy: { id: number; name: string } | null;
+  executedAt: string | null;
+  notes: string;
+  bugRef: string;
+}
+
+export interface CaseVersionHistory {
+  /** Versão (build) da execução ou, se ela não foi informada, o nome da execução. */
+  version: string;
+  results: CaseVersionResult[];
+}
+
 export type StatusCounts = Record<ResultStatus, number>;
 
 export interface RunProgress {

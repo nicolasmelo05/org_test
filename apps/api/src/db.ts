@@ -88,6 +88,7 @@ CREATE TABLE IF NOT EXISTS run_items (
   updated_at  TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_run_items_run ON run_items(run_id);
+CREATE INDEX IF NOT EXISTS idx_run_items_case ON run_items(case_id);
 
 CREATE TABLE IF NOT EXISTS run_item_history (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,

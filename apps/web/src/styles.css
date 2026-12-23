@@ -783,3 +783,37 @@ fieldset {
 .chip-on:hover {
   background: var(--primary);
 }
+
+/* Histórico do TC por versão */
+.case-history {
+  margin-top: 14px;
+}
+.case-history ol {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+.case-history li {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+.case-history-version {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.case-history-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.case-history-result + .case-history-result {
+  margin-top: 6px;
+}
+.case-history-result p {
+  flex-basis: 100%;
+  margin: 0;
+}

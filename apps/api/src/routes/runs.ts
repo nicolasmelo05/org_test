@@ -8,6 +8,7 @@ import {
   getItemHistory,
   getRun,
   listRuns,
+  getCaseHistory,
   liveBoard,
   updateItem,
 } from '../services/runs';
@@ -50,6 +51,7 @@ export function runRoutes(app: FastifyInstance, { db, hub }: Ctx): void {
   });
 
   // Painel ao vivo
+  app.get('/api/cases/:id/history', async (req) => getCaseHistory(db, paramId(req)));
   app.get('/api/live', async () => liveBoard(db));
 
   // Canal de eventos (SSE): avisa a interface quando algo muda, sem recarregar a página.

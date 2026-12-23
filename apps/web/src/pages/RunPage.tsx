@@ -11,6 +11,7 @@ import {
   type RunItem,
 } from '@test-hub/shared';
 import { api } from '../api';
+import { CaseHistory } from '../components/CaseHistory';
 import {
   Empty,
   ErrorNote,
@@ -136,7 +137,7 @@ function ItemDetails({ run, item, editable }: { run: Run; item: RunItem; editabl
       </div>
       {history.length > 0 && (
         <div className="history">
-          <strong>Histórico de resultados</strong>
+          <strong>Mudanças nesta execução</strong>
           <ul>
             {history.map((entry) => (
               <li key={entry.id}>
@@ -147,6 +148,7 @@ function ItemDetails({ run, item, editable }: { run: Run; item: RunItem; editabl
           </ul>
         </div>
       )}
+      {item.caseId && <CaseHistory caseId={item.caseId} currentRunId={run.id} />}
     </div>
   );
 }

@@ -64,6 +64,7 @@ docs/             requisitos e arquitetura
 | Pastas (árvore), tags vivas, busca por ID e título                               | Feito                                     |
 | Planos salvos, editáveis e reutilizáveis (TC a TC, pasta, filtro)                | Feito                                     |
 | Execução: status, observações, histórico, responsável, resultado separado/único  | Feito                                     |
+| Histórico do TC nas últimas 5 versões                                            | Feito                                     |
 | Encerrar só com todos cumpridos (inclui "Não se aplica"; "Pulado" não conta)     | Feito                                     |
 | Painel ao vivo com espectadores ilimitados                                       | Feito                                     |
 | Perfis admin / testador / espectador (só admin apaga)                            | Feito                                     |

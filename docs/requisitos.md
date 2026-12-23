@@ -19,6 +19,9 @@ Intelbras. Sem Jira por enquanto.
   tag/prioridade, ou combinando.
 - **Execução**: resultado separado por plataforma ou único (quem cria decide). Cada TC guarda
   status, observações, quem executou e histórico de mudanças.
+- **Histórico do TC**: mostra as 5 últimas versões em que o TC teve resultado, com o resultado mais
+  recente de cada plataforma. Agrupa pela versão informada na execução; sem versão, usa o nome da
+  execução. É só um limite de exibição: resultados antigos continuam salvos.
 - **Encerramento**: só quando todos os TCs estão "cumpridos": Passou, Falhou, Bloqueado e
   Não se aplica. Não executado, Em andamento e Pulado não contam.
 - **Permissões**: admin (único que apaga), testador, espectador (somente leitura). PO e líder

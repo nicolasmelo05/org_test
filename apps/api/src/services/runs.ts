@@ -1,9 +1,11 @@
 import {
+  CASE_HISTORY_VERSIONS,
   RESULT_STATUSES,
   formatCaseCode,
   isDone,
   type ActivityEntry,
   type CaseSnapshot,
+  type CaseVersionHistory,
   type HistoryEntry,
   type ItemPatch,
   type ItemPlatform,
@@ -156,6 +158,56 @@ export function getItemHistory(db: Db, runId: number, itemId: number): HistoryEn
     toStatus: h.to_status,
     at: h.at,
     user: { id: h.user_id, name: h.user_name },
+  }));
+}
+
+/**
+ * Últimas versões em que o TC teve resultado, da mais nova para a mais antiga.
+ * Execuções com a mesma versão são agrupadas e vale o resultado mais recente de cada plataforma.
+ * Sem versão informada, cada execução conta como uma versão própria.
+ * Itens ainda não cumpridos (não executado, em andamento, pulado) ficam de fora.
+ */
+export function getCaseHistory(db: Db, caseId: number): CaseVersionHistory[] {
+  if (!get(db, 'SELECT id FROM test_cases WHERE id = ?', caseId)) throw notFound('TC');
+  const rows = all<ItemRow & { run_name: string; build_version: string }>(
+    db,
+    `SELECT i.*, NULL AS assignee_name, e.id AS executor_id, e.name AS executor_name,
+            r.name AS run_name, r.build_version
+       FROM run_items i
+       JOIN runs r ON r.id = i.run_id
+       LEFT JOIN users e ON e.id = i.executed_by
+      WHERE i.case_id = ? ORDER BY i.run_id DESC, i.position`,
+    caseId,
+  ).filter((row) => isDone(row.status));
+
+  const versions = new Map<string, { version: string; byPlatform: Map<ItemPlatform, ItemRow> }>();
+  const runNames = new Map<number, string>();
+  for (const row of rows) {
+    runNames.set(row.run_id, row.run_name);
+    const build = row.build_version.trim();
+    const key = build ? `build:${build.toLowerCase()}` : `run:${row.run_id}`;
+    let entry = versions.get(key);
+    if (!entry) {
+      if (versions.size === CASE_HISTORY_VERSIONS) continue;
+      entry = { version: build || row.run_name, byPlatform: new Map() };
+      versions.set(key, entry);
+    }
+    const current = entry.byPlatform.get(row.platform);
+    if (!current || (row.executed_at ?? '') > (current.executed_at ?? '')) {
+      entry.byPlatform.set(row.platform, row);
+    }
+  }
+
+  const order: ItemPlatform[] = ['android', 'ios', 'any'];
+  return [...versions.values()].map(({ version, byPlatform }) => ({
+    version,
+    results: order.flatMap((platform) => {
+      const row = byPlatform.get(platform);
+      if (!row) return [];
+      const { runId, status, executedBy, executedAt, notes, bugRef } = toItem(row);
+      const runName = runNames.get(runId) ?? '';
+      return [{ runId, runName, platform, status, executedBy, executedAt, notes, bugRef }];
+    }),
   }));
 }
 
