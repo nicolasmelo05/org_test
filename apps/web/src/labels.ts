@@ -10,6 +10,20 @@ export const statusLabel: Record<ResultStatus, string> = {
   not_applicable: 'Não se aplica',
 };
 
+/**
+ * Ordem dos status no anel e na barra. Foi escolhida para que cores vizinhas continuem
+ * distinguíveis por pessoas daltônicas (verde nunca encosta em vermelho).
+ */
+export const STATUS_ORDER: ResultStatus[] = [
+  'passed',
+  'in_progress',
+  'blocked',
+  'failed',
+  'not_applicable',
+  'skipped',
+  'not_executed',
+];
+
 export const priorityLabel: Record<Priority, string> = {
   highest: 'Highest',
   high: 'High',

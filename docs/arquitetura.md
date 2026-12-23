@@ -28,6 +28,15 @@ Monorepo com npm workspaces: `packages/shared`, `apps/api`, `apps/web`.
 os serviços de execução publicam `run-changed`. A interface invalida todas as consultas
 (React Query) a cada evento.
 
+## Visual
+
+- Cores medidas no site da Intelbras e declaradas no topo de `apps/web/src/styles.css`.
+- O destaque é o anel de progresso (`ProgressRing`), sempre nas áreas escuras (`.night`): painel ao
+  vivo e topo das execuções. No resto, cor forte só para resultado de teste.
+- A ordem dos status (`STATUS_ORDER`) evita vizinhos difíceis de distinguir para daltônicos.
+- Fonte Mulish (licença OFL) embutida no projeto: funciona sem internet.
+- Logo da empresa: opcional, em `apps/web/src/assets/logo.svg` (ver `LEIAME.md` na pasta).
+
 ## Qualidade
 
 - Testes: `node --test` + Fastify `inject`.

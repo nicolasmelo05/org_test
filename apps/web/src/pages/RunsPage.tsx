@@ -5,7 +5,8 @@ import type { RunSummary } from '@test-hub/shared';
 import { api } from '../api';
 import { NewRunModal } from '../components/NewRunModal';
 import { Paginated } from '../components/Paginated';
-import { Empty, RunPlatforms, StackedBar } from '../components/ui';
+import { PlusIcon } from '../components/icons';
+import { Empty, RunPlatforms, RunStateBadge, StackedBar } from '../components/ui';
 import { formatDateTime } from '../labels';
 import { useSession } from '../session';
 
@@ -19,12 +20,12 @@ export function RunsPage() {
   });
 
   return (
-    <section className="panel">
+    <section className="wrap page">
       <div className="page-head">
         <h1>Execuções</h1>
         {canWrite && (
           <button className="btn btn-primary" onClick={() => setCreating(true)}>
-            + Nova execução
+            <PlusIcon /> Nova execução
           </button>
         )}
       </div>
@@ -40,7 +41,7 @@ export function RunsPage() {
                 <tr>
                   <th>Execução</th>
                   <th>Plano</th>
-                  <th>Build</th>
+                  <th>Versão</th>
                   <th>Plataformas</th>
                   <th className="wide-col">Progresso</th>
                   <th>Situação</th>
@@ -66,11 +67,7 @@ export function RunsPage() {
                       </div>
                     </td>
                     <td>
-                      <span
-                        className={`badge ${run.status === 'open' ? 'st-in_progress' : 'st-passed'}`}
-                      >
-                        {run.status === 'open' ? 'Aberta' : 'Encerrada'}
-                      </span>
+                      <RunStateBadge status={run.status} />
                     </td>
                     <td className="muted">{formatDateTime(run.createdAt)}</td>
                   </tr>

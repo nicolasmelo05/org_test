@@ -5,6 +5,7 @@ import { CaseModal } from '../components/CaseModal';
 import { FolderTree } from '../components/FolderTree';
 import { TagManagerModal } from '../components/TagManagerModal';
 import { Paginated } from '../components/Paginated';
+import { PlusIcon } from '../components/icons';
 import { Empty, PriorityBadge, TagChips } from '../components/ui';
 import { emptyFilter, folderPath, useCases, useFolders, type CaseFilter } from '../hooks';
 import { caseStatusLabel } from '../labels';
@@ -20,14 +21,14 @@ export function CasesPage() {
   const { data: allCases = [] } = useCases(emptyFilter);
 
   return (
-    <div className="split">
+    <div className="wrap page split">
       <FolderTree
         folders={folders}
         selectedId={filter.folderId}
         onSelect={(folderId) => setFilter({ ...filter, folderId })}
         totalCases={allCases.length}
       />
-      <section className="panel">
+      <section>
         <div className="page-head">
           <h1>Casos de teste</h1>
           <div className="actions">
@@ -36,7 +37,7 @@ export function CasesPage() {
             </button>
             {canWrite && (
               <button className="btn btn-primary" onClick={() => setEditing('new')}>
-                + Novo TC
+                <PlusIcon /> Novo TC
               </button>
             )}
           </div>
@@ -67,7 +68,10 @@ export function CasesPage() {
                       <td>
                         {testCase.title}
                         {testCase.status !== 'approved' && (
-                          <span className="muted"> · {caseStatusLabel[testCase.status]}</span>
+                          <span className="muted">
+                            {' '}
+                            ({caseStatusLabel[testCase.status].toLowerCase()})
+                          </span>
                         )}
                       </td>
                       <td>

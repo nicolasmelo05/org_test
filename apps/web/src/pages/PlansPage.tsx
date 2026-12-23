@@ -5,6 +5,7 @@ import type { Plan, PlanSummary } from '@test-hub/shared';
 import { api } from '../api';
 import { NewRunModal } from '../components/NewRunModal';
 import { Paginated } from '../components/Paginated';
+import { PlusIcon } from '../components/icons';
 import { Empty, ErrorNote, Modal } from '../components/ui';
 import { formatDateTime } from '../labels';
 import { useSession } from '../session';
@@ -83,16 +84,16 @@ export function PlansPage() {
   });
 
   return (
-    <section className="panel">
+    <section className="wrap page">
       <div className="page-head">
         <h1>Planos de teste</h1>
         {canWrite && (
           <button className="btn btn-primary" onClick={() => setCreating(true)}>
-            + Novo plano
+            <PlusIcon /> Novo plano
           </button>
         )}
       </div>
-      <p className="muted">
+      <p className="muted lead">
         Os planos ficam salvos e podem ser reaproveitados a cada versão: é só iniciar uma nova
         execução.
       </p>
@@ -126,10 +127,7 @@ export function PlansPage() {
                     <td className="muted">{formatDateTime(plan.updatedAt)}</td>
                     <td className="row-actions">
                       {canWrite && plan.caseCount > 0 && (
-                        <button
-                          className="btn btn-small btn-primary"
-                          onClick={() => setRunning(plan.id)}
-                        >
+                        <button className="btn btn-small" onClick={() => setRunning(plan.id)}>
                           Iniciar execução
                         </button>
                       )}

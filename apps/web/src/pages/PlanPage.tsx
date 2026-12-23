@@ -6,6 +6,7 @@ import { api } from '../api';
 import { CaseFilterBar } from '../components/CaseFilterBar';
 import { NewRunModal } from '../components/NewRunModal';
 import { Paginated } from '../components/Paginated';
+import { BackIcon } from '../components/icons';
 import { Empty, ErrorNote, PriorityBadge } from '../components/ui';
 import { emptyFilter, useCases, type CaseFilter } from '../hooks';
 import { useSession } from '../session';
@@ -62,11 +63,11 @@ export function PlanPage() {
     });
 
   return (
-    <div className="stack">
+    <div className="wrap page stack">
       <div className="page-head">
         <div>
-          <Link to="/plans" className="muted small">
-            ← Planos
+          <Link to="/plans" className="back">
+            <BackIcon /> Planos
           </Link>
           <h1>{plan.name}</h1>
         </div>
@@ -85,7 +86,7 @@ export function PlanPage() {
       </div>
 
       {canWrite && (
-        <div className="form-row">
+        <div className="form form-row">
           <label>
             Nome
             <input
@@ -113,7 +114,7 @@ export function PlanPage() {
       <ErrorNote error={setCases.error ?? rename.error} />
 
       <div className="two-cols">
-        <section className="panel">
+        <section>
           <h2>No plano ({plan.cases.length})</h2>
           {plan.cases.length === 0 ? (
             <Empty>Nenhum TC ainda. Escolha ao lado, um a um, por pasta ou por filtro.</Empty>
@@ -151,7 +152,7 @@ export function PlanPage() {
         </section>
 
         {canWrite && (
-          <section className="panel">
+          <section className="soft">
             <h2>Adicionar TCs</h2>
             <CaseFilterBar filter={filter} onChange={setFilter} />
             <div className="actions">

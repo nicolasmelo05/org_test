@@ -14,7 +14,7 @@ export function CaseHistory({ caseId, currentRunId }: { caseId: number; currentR
 
   return (
     <section className="case-history">
-      <strong>Últimas {CASE_HISTORY_VERSIONS} versões</strong>
+      <h3>Últimas {CASE_HISTORY_VERSIONS} versões</h3>
       <ErrorNote error={error} />
       {data?.length === 0 && (
         <p className="muted small">Este TC ainda não tem resultado em nenhuma versão.</p>
@@ -35,7 +35,7 @@ export function CaseHistory({ caseId, currentRunId }: { caseId: number; currentR
                     <PlatformBadge platform={r.platform} />
                     <StatusBadge status={r.status} />
                     <span className="muted small">
-                      {r.executedBy?.name ?? '—'} · {formatDateTime(r.executedAt)} ·{' '}
+                      {r.executedBy?.name ?? '—'}, {formatDateTime(r.executedAt)}, em{' '}
                       <Link to={`/live/${r.runId}`} target="_blank">
                         {r.runName}
                       </Link>
@@ -43,7 +43,7 @@ export function CaseHistory({ caseId, currentRunId }: { caseId: number; currentR
                     {(r.bugRef || r.notes) && (
                       <p className="small">
                         {r.bugRef && <strong>{r.bugRef}</strong>}
-                        {r.bugRef && r.notes && ' · '}
+                        {r.bugRef && r.notes && ': '}
                         {r.notes}
                       </p>
                     )}

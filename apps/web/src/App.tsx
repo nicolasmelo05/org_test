@@ -1,6 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
+import { ROLES } from '@test-hub/shared';
+import { Brand } from './components/Brand';
 import { roleLabel } from './labels';
 import { CasesPage } from './pages/CasesPage';
 import { LivePage } from './pages/LivePage';
@@ -34,7 +36,7 @@ export function App() {
   return (
     <div className="shell">
       <header className="topbar">
-        <strong className="brand">Test Hub</strong>
+        <Brand />
         <nav>
           <NavLink to="/live">Painel ao vivo</NavLink>
           <NavLink to="/runs">Execuções</NavLink>
@@ -43,7 +45,7 @@ export function App() {
         </nav>
         <div className="topbar-right">
           <span className={`live-pill ${connected ? 'on' : 'off'}`}>
-            {connected ? 'ao vivo' : 'reconectando…'}
+            {connected ? 'Conectado' : 'Reconectando…'}
           </span>
           <label className="user-picker">
             Você é
@@ -51,10 +53,16 @@ export function App() {
               value={user?.id ?? ''}
               onChange={(event) => setUserId(Number(event.target.value))}
             >
-              {users.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.name} · {roleLabel[u.role]}
-                </option>
+              {ROLES.map((role) => (
+                <optgroup key={role} label={roleLabel[role]}>
+                  {users
+                    .filter((u) => u.role === role)
+                    .map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.name}
+                      </option>
+                    ))}
+                </optgroup>
               ))}
             </select>
           </label>

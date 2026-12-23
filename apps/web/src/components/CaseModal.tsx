@@ -102,7 +102,7 @@ export function CaseModal({
   const error = save.error ?? duplicate.error ?? remove.error ?? addTag.error;
 
   return (
-    <Modal title={testCase ? `${testCase.code} · Editar TC` : 'Novo TC'} onClose={onClose} wide>
+    <Modal title={testCase ? `Editar ${testCase.code}` : 'Novo TC'} onClose={onClose} wide>
       <form className="form" onSubmit={submit}>
         <label>
           Título

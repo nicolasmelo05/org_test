@@ -1,8 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import {
-  RESULT_STATUSES,
   type HistoryEntry,
   type ItemPatch,
   type Platform,
@@ -13,17 +12,11 @@ import {
 import { api } from '../api';
 import { CaseHistory } from '../components/CaseHistory';
 import { CaseText } from '../components/CaseText';
+import { NoteIcon } from '../components/icons';
 import { Paginated } from '../components/Paginated';
-import {
-  Empty,
-  ErrorNote,
-  PlatformBadge,
-  PriorityBadge,
-  RunPlatforms,
-  StackedBar,
-  StatusBadge,
-  StatusLegend,
-} from '../components/ui';
+import { RunHero } from '../components/RunHero';
+import { StatusChips } from '../components/StatusChips';
+import { Empty, ErrorNote, PlatformBadge, PriorityBadge, StatusBadge } from '../components/ui';
 import { formatDateTime, platformLabel, statusLabel } from '../labels';
 import { groupByCase } from '../runs';
 import { useSession } from '../session';
@@ -31,15 +24,14 @@ import { useSession } from '../session';
 interface Action {
   status: ResultStatus;
   label: string;
-  className?: string;
   title?: string;
 }
 
 /** Botões que ficam sempre à mão, na linha de cada plataforma. */
 const QUICK_ACTIONS: Action[] = [
-  { status: 'in_progress', label: 'Iniciar', className: 'btn-start' },
-  { status: 'passed', label: 'Passou', className: 'btn-pass' },
-  { status: 'failed', label: 'Falhou', className: 'btn-fail' },
+  { status: 'in_progress', label: 'Iniciar' },
+  { status: 'passed', label: 'Passou' },
+  { status: 'failed', label: 'Falhou' },
   { status: 'not_applicable', label: 'N/A', title: 'Não se aplica nesta plataforma' },
 ];
 const OTHER_ACTIONS: Action[] = [
@@ -114,7 +106,7 @@ function ItemPanel({
         </label>
         <div className="form-row">
           <label>
-            ID do bug (texto livre)
+            ID do bug
             <input
               value={bugRef}
               disabled={!editable}
@@ -151,8 +143,8 @@ function ItemPanel({
           <ul>
             {history.map((entry) => (
               <li key={entry.id}>
-                {formatDateTime(entry.at)} · {entry.user.name}: {statusLabel[entry.fromStatus]} →{' '}
-                <strong>{statusLabel[entry.toStatus]}</strong>
+                {formatDateTime(entry.at)}, {entry.user.name}: de {statusLabel[entry.fromStatus]}{' '}
+                para <strong>{statusLabel[entry.toStatus]}</strong>
               </li>
             ))}
           </ul>
@@ -200,6 +192,7 @@ export function RunPage() {
   const open = run.status === 'open';
   const editable = open && canWrite;
   const { progress } = run;
+  const pending = progress.total - progress.done;
   const term = q.trim().toLowerCase();
   const visible = run.items.filter(
     (item) =>
@@ -229,72 +222,50 @@ export function RunPage() {
   };
 
   return (
-    <div className="stack">
-      <div className="page-head">
-        <div>
-          <Link to="/runs" className="muted small">
-            ← Execuções
-          </Link>
-          <h1>
-            {run.name}{' '}
-            <span className={`badge ${open ? 'st-in_progress' : 'st-passed'}`}>
-              {open ? 'Aberta' : 'Encerrada'}
-            </span>
-          </h1>
-          <p className="muted">
-            Plano {run.planName} · build {run.buildVersion || '—'} · início{' '}
-            {formatDateTime(run.createdAt)}
-            {run.closedAt && ` · encerrada ${formatDateTime(run.closedAt)}`}
-          </p>
-          <RunPlatforms platforms={run.platforms} />
-        </div>
-        <div className="actions">
-          {isAdmin && (
-            <button
-              className="btn btn-danger"
-              onClick={() =>
-                window.confirm('Apagar esta execução e seu histórico?') && remove.mutate()
-              }
-            >
-              Apagar
-            </button>
-          )}
-          {editable && (
-            <button
-              className="btn btn-primary"
-              disabled={!progress.canClose || close.isPending}
-              title={
-                progress.canClose
-                  ? 'Encerrar a execução'
-                  : 'Só é possível encerrar quando todos os TCs foram cumpridos'
-              }
-              onClick={() => close.mutate()}
-            >
-              Encerrar execução
-            </button>
-          )}
-        </div>
-      </div>
+    <>
+      <RunHero
+        run={run}
+        back={{ to: '/runs', label: 'Execuções' }}
+        actions={
+          <>
+            {isAdmin && (
+              <button
+                className="btn btn-danger"
+                onClick={() =>
+                  window.confirm('Apagar esta execução e seu histórico?') && remove.mutate()
+                }
+              >
+                Apagar
+              </button>
+            )}
+            {editable && (
+              <button
+                className="btn btn-primary"
+                disabled={!progress.canClose || close.isPending}
+                onClick={() => close.mutate()}
+              >
+                Encerrar execução
+              </button>
+            )}
+            {open && !progress.canClose && (
+              <p className="muted small">
+                {pending === 1 ? 'Falta 1 resultado' : `Faltam ${pending} resultados`} para
+                encerrar.
+                {progress.counts.skipped > 0 && ' Pulado conta como pendente.'}
+              </p>
+            )}
+          </>
+        }
+      />
 
-      <section className="panel">
-        <div className="progress-head">
-          <strong className="big">
-            {progress.done} de {progress.total}
-          </strong>
-          <span className="muted">resultados cumpridos ({progress.percent}%)</span>
-          {open && !progress.canClose && (
-            <span className="muted small">
-              · faltam {progress.total - progress.done} para poder encerrar (Não executado, Em
-              andamento e Pulado ainda contam como pendentes)
-            </span>
-          )}
-        </div>
-        <StackedBar counts={progress.counts} total={progress.total} />
-        <StatusLegend counts={progress.counts} />
+      <section className="wrap page">
         <ErrorNote error={close.error ?? change.error ?? remove.error} />
-      </section>
-
-      <section className="panel">
+        <StatusChips
+          counts={progress.counts}
+          total={progress.total}
+          value={statusFilter}
+          onChange={setStatusFilter}
+        />
         <div className="filters">
           <input
             type="search"
@@ -302,19 +273,9 @@ export function RunPage() {
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as ResultStatus | '')}
-          >
-            <option value="">Qualquer status</option>
-            {RESULT_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {statusLabel[s]}
-              </option>
-            ))}
-          </select>
           {run.platforms.length > 1 && (
             <select
+              aria-label="Plataforma"
               value={platformFilter}
               onChange={(e) => setPlatformFilter(e.target.value as Platform | '')}
             >
@@ -368,14 +329,19 @@ export function RunPage() {
                                 ) : (
                                   item.assignee && <>atribuído a {item.assignee.name}</>
                                 )}
-                                {item.notes && <span title={item.notes}> 📝</span>}
+                                {item.notes && (
+                                  <span title={item.notes}>
+                                    {' '}
+                                    <NoteIcon />
+                                  </span>
+                                )}
                               </span>
                               {editable && (
-                                <span className="row-actions quick">
+                                <span className="quick">
                                   {QUICK_ACTIONS.map((action) => (
                                     <button
                                       key={action.status}
-                                      className={`btn btn-small ${action.className ?? ''}`}
+                                      className={`quick-${action.status}`}
                                       title={action.title}
                                       aria-label={`${action.title ?? action.label}: ${code} ${platformLabel[item.platform]}`}
                                       disabled={item.status === action.status}
@@ -424,6 +390,6 @@ export function RunPage() {
           </Paginated>
         )}
       </section>
-    </div>
+    </>
   );
 }

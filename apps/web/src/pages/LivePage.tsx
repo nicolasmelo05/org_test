@@ -1,81 +1,71 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import type { LiveBoard } from '@test-hub/shared';
 import { api } from '../api';
-import { Empty, PlatformBadge, RunPlatforms, StackedBar, StatusLegend } from '../components/ui';
+import { ProgressRing } from '../components/ProgressRing';
+import { TestingNow } from '../components/TestingNow';
+import { PlatformBars, StatusLegend } from '../components/ui';
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** Painel para QA, PO e líder acompanharem em tempo real. Atualiza sozinho via SSE. */
 export function LivePage() {
-  const navigate = useNavigate();
-  const { data, isLoading } = useQuery({
+  const { data } = useQuery({
     queryKey: ['live'],
     queryFn: () => api.get<LiveBoard>('/api/live'),
   });
-
-  if (isLoading || !data) return <Empty>Carregando…</Empty>;
+  const runs = data?.runs ?? [];
+  const testers = new Set(runs.flatMap((r) => r.inProgress.map((i) => i.executedBy?.id)));
 
   return (
-    <div className="stack">
-      <div className="page-head">
-        <h1>Painel ao vivo</h1>
-      </div>
-
-      {data.runs.length === 0 ? (
-        <section className="panel">
-          <Empty>
-            Nenhuma execução aberta agora. <Link to="/runs">Inicie uma execução</Link> para
-            acompanhar por aqui.
-          </Empty>
-        </section>
-      ) : (
-        <div className="cards">
-          {data.runs.map((run) => (
-            <section
-              key={run.id}
-              className="panel card clickable-card"
-              onClick={() => navigate(`/live/${run.id}`)}
-            >
-              <div className="card-head">
-                <div>
-                  <Link to={`/live/${run.id}`}>
-                    <h2>{run.name}</h2>
-                  </Link>
-                  <p className="muted small">
-                    Plano {run.planName} · build {run.buildVersion || '—'}
-                  </p>
-                  <RunPlatforms platforms={run.platforms} />
-                </div>
-                <div className="big-number">
-                  {run.progress.done}
-                  <span className="muted">/{run.progress.total}</span>
-                  <div className="muted small">{run.progress.percent}% cumprido</div>
-                </div>
-              </div>
-              <StackedBar counts={run.progress.counts} total={run.progress.total} />
-              <StatusLegend counts={run.progress.counts} />
-
-              <h3>Testando agora</h3>
-              {run.inProgress.length === 0 ? (
-                <p className="muted small">Ninguém com TC em andamento neste momento.</p>
-              ) : (
-                <ul className="now">
-                  {run.inProgress.map((item) => (
-                    <li key={item.id}>
-                      <span className="avatar">{(item.executedBy?.name ?? '?').slice(0, 1)}</span>
-                      <span>
-                        <strong>{item.executedBy?.name ?? 'Alguém'}</strong> testa{' '}
-                        <span className="mono">{item.snapshot.code}</span> {item.snapshot.title}
-                      </span>
-                      <PlatformBadge platform={item.platform} />
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <p className="card-more small">Ver detalhes da execução →</p>
-            </section>
-          ))}
+    <div className="night night-full">
+      <div className="wrap">
+        <div className="page-head">
+          <h1>Painel ao vivo</h1>
+          {runs.length > 0 && (
+            <p className="muted">
+              {plural(runs.length, 'execução aberta', 'execuções abertas')},{' '}
+              {plural(testers.size, 'pessoa testando', 'pessoas testando')}
+            </p>
+          )}
         </div>
-      )}
+
+        {!data ? (
+          <p className="muted">Carregando…</p>
+        ) : runs.length === 0 ? (
+          <div className="night-empty">
+            <p>Nenhuma execução aberta agora.</p>
+            <Link className="btn btn-primary" to="/plans">
+              Escolher um plano para executar
+            </Link>
+          </div>
+        ) : (
+          <div className="monitors">
+            {runs.map((run) => (
+              <article key={run.id} className="monitor">
+                <ProgressRing progress={run.progress} />
+                <div className="monitor-text">
+                  <h2>
+                    <Link to={`/live/${run.id}`}>{run.name}</Link>
+                  </h2>
+                  <p className="muted small">
+                    {run.buildVersion ? `Versão ${run.buildVersion}` : 'Versão não informada'},
+                    plano {run.planName}
+                  </p>
+                  <PlatformBars platforms={run.platforms} />
+                </div>
+                {run.progress.total > run.progress.counts.not_executed && (
+                  <StatusLegend counts={run.progress.counts} />
+                )}
+                <div className="monitor-now">
+                  <h3>Testando agora</h3>
+                  <TestingNow items={run.inProgress} />
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

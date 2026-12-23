@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Folder } from '@test-hub/shared';
 import { api } from '../api';
 import { useSession } from '../session';
+import { PencilIcon, PlusIcon, TrashIcon } from './icons';
 
 export function FolderTree({
   folders,
@@ -58,7 +59,7 @@ export function FolderTree({
             {canWrite && (
               <span className="folder-actions">
                 <button title="Nova subpasta" onClick={() => addFolder(folder.id)}>
-                  +
+                  <PlusIcon />
                 </button>
                 <button
                   title="Renomear"
@@ -67,7 +68,7 @@ export function FolderTree({
                     if (name?.trim()) rename.mutate({ id: folder.id, name: name.trim() });
                   }}
                 >
-                  ✎
+                  <PencilIcon />
                 </button>
                 {isAdmin && (
                   <button
@@ -78,7 +79,7 @@ export function FolderTree({
                       }
                     }}
                   >
-                    🗑
+                    <TrashIcon />
                   </button>
                 )}
               </span>
@@ -94,7 +95,7 @@ export function FolderTree({
         <h3>Pastas</h3>
         {canWrite && (
           <button className="btn btn-small" onClick={() => addFolder(null)}>
-            + Pasta
+            <PlusIcon /> Pasta
           </button>
         )}
       </div>
