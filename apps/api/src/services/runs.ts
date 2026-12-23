@@ -9,7 +9,7 @@ import {
   type CaseVersionHistory,
   type HistoryEntry,
   type ItemPatch,
-  type ItemPlatform,
+  type Platform,
   type LiveBoard,
   type PlatformProgress,
   type ResultStatus,
@@ -67,16 +67,14 @@ function progressFor(db: Db, runId: number): RunProgress {
   };
 }
 
-const PLATFORM_ORDER: ItemPlatform[] = [...PLATFORMS, 'any'];
-
 function platformsFor(db: Db, runId: number): PlatformProgress[] {
-  const rows = all<{ platform: ItemPlatform; status: ResultStatus; n: number }>(
+  const rows = all<{ platform: Platform; status: ResultStatus; n: number }>(
     db,
     'SELECT platform, status, COUNT(*) AS n FROM run_items WHERE run_id = ? GROUP BY platform, status',
     runId,
   );
   const sum = (list: typeof rows) => list.reduce((total, row) => total + row.n, 0);
-  return PLATFORM_ORDER.flatMap((platform) => {
+  return PLATFORMS.flatMap((platform) => {
     const own = rows.filter((row) => row.platform === platform);
     if (own.length === 0) return [];
     return [{ platform, total: sum(own), done: sum(own.filter((row) => isDone(row.status))) }];
@@ -102,7 +100,7 @@ interface ItemRow {
   id: number;
   run_id: number;
   case_id: number | null;
-  platform: ItemPlatform;
+  platform: Platform;
   snapshot: string;
   status: ResultStatus;
   executed_at: string | null;
@@ -196,7 +194,7 @@ export function getCaseHistory(db: Db, caseId: number): CaseVersionHistory[] {
     caseId,
   ).filter((row) => isDone(row.status));
 
-  const versions = new Map<string, { version: string; byPlatform: Map<ItemPlatform, ItemRow> }>();
+  const versions = new Map<string, { version: string; byPlatform: Map<Platform, ItemRow> }>();
   const runNames = new Map<number, string>();
   for (const row of rows) {
     runNames.set(row.run_id, row.run_name);
@@ -216,7 +214,7 @@ export function getCaseHistory(db: Db, caseId: number): CaseVersionHistory[] {
 
   return [...versions.values()].map(({ version, byPlatform }) => ({
     version,
-    results: PLATFORM_ORDER.flatMap((platform) => {
+    results: PLATFORMS.flatMap((platform) => {
       const row = byPlatform.get(platform);
       if (!row) return [];
       const { runId, status, executedBy, executedAt, notes, bugRef } = toItem(row);
@@ -244,7 +242,7 @@ export function liveBoard(db: Db): LiveBoard {
     user_id: number;
     user_name: string;
     item_id: number;
-    platform: ItemPlatform;
+    platform: Platform;
     snapshot: string;
     run_id: number;
     run_name: string;

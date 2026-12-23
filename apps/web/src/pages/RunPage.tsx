@@ -5,7 +5,7 @@ import {
   RESULT_STATUSES,
   type HistoryEntry,
   type ItemPatch,
-  type ItemPlatform,
+  type Platform,
   type ResultStatus,
   type Run,
   type RunItem,
@@ -167,7 +167,7 @@ export function RunPage() {
   const queryClient = useQueryClient();
   const { user, canWrite, isAdmin } = useSession();
   const [statusFilter, setStatusFilter] = useState<ResultStatus | ''>('');
-  const [platformFilter, setPlatformFilter] = useState<ItemPlatform | ''>('');
+  const [platformFilter, setPlatformFilter] = useState<Platform | ''>('');
   const [q, setQ] = useState('');
   const [expanded, setExpanded] = useState<string | null>(null);
 
@@ -315,7 +315,7 @@ export function RunPage() {
           {run.platforms.length > 1 && (
             <select
               value={platformFilter}
-              onChange={(e) => setPlatformFilter(e.target.value as ItemPlatform | '')}
+              onChange={(e) => setPlatformFilter(e.target.value as Platform | '')}
             >
               <option value="">Android e iOS</option>
               <option value="android">{platformLabel.android}</option>

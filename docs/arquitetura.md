@@ -15,9 +15,9 @@ Monorepo com npm workspaces: `packages/shared`, `apps/api`, `apps/web`.
   criada. Editar o TC ou o plano depois não altera execuções passadas.
 - Execuções sobrevivem à exclusão de planos e TCs (`ON DELETE SET NULL`; o nome do plano fica gravado).
 - **Plataforma é da execução, não do TC**: cada TC gera um `run_item` por plataforma escolhida, e a
-  interface agrupa os itens pelo código do TC. A plataforma `any` só existe em execuções antigas, de
-  resultado único.
-- **Migração**: `openDb` remove colunas de versões anteriores (`test_cases.platform`, `runs.mode`).
+  interface agrupa os itens pelo código do TC.
+- **Migração**: `openDb` remove colunas de versões anteriores (`test_cases.platform`, `runs.mode`) e
+  separa os antigos resultados únicos em um para Android e outro para iOS.
 - Regra de encerramento: `DONE_STATUSES` em `packages/shared`.
 - Zod 4: `.partial()` mantém `.default()`, o que sobrescreveria campos não enviados num PATCH;
   por isso `casePatch` é declarado separadamente, sem defaults.

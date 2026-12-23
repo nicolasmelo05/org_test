@@ -1,4 +1,4 @@
-import type { ItemPlatform, Priority, ResultStatus, Role } from '@test-hub/shared';
+import type { Platform, Priority, ResultStatus, Role } from '@test-hub/shared';
 
 export const statusLabel: Record<ResultStatus, string> = {
   not_executed: 'Não executado',
@@ -18,10 +18,9 @@ export const priorityLabel: Record<Priority, string> = {
   lowest: 'Lowest',
 };
 
-export const platformLabel: Record<ItemPlatform, string> = {
+export const platformLabel: Record<Platform, string> = {
   android: 'Android',
   ios: 'iOS',
-  any: 'Android + iOS',
 };
 
 export const roleLabel: Record<Role, string> = {

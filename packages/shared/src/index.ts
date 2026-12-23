@@ -11,12 +11,6 @@ export type Priority = (typeof PRIORITIES)[number];
 export const PLATFORMS = ['android', 'ios'] as const;
 export type Platform = (typeof PLATFORMS)[number];
 
-/**
- * Plataforma de um item de execução. `any` só existe em execuções antigas, de quando
- * era possível registrar um resultado único para Android e iOS.
- */
-export type ItemPlatform = Platform | 'any';
-
 export const CASE_STATUSES = ['draft', 'approved', 'obsolete'] as const;
 export type CaseStatus = (typeof CASE_STATUSES)[number];
 
@@ -195,7 +189,7 @@ export interface RunItem {
   id: number;
   runId: number;
   caseId: number | null;
-  platform: ItemPlatform;
+  platform: Platform;
   snapshot: CaseSnapshot;
   status: ResultStatus;
   assignee: { id: number; name: string } | null;
@@ -222,7 +216,7 @@ export const CASE_HISTORY_VERSIONS = 5;
 export interface CaseVersionResult {
   runId: number;
   runName: string;
-  platform: ItemPlatform;
+  platform: Platform;
   status: ResultStatus;
   executedBy: { id: number; name: string } | null;
   executedAt: string | null;
@@ -247,7 +241,7 @@ export interface RunProgress {
 }
 
 export interface PlatformProgress {
-  platform: ItemPlatform;
+  platform: Platform;
   total: number;
   done: number;
 }
@@ -278,7 +272,7 @@ export interface ActivityEntry {
   itemId: number;
   caseCode: string;
   caseTitle: string;
-  platform: ItemPlatform;
+  platform: Platform;
   toStatus: ResultStatus;
   user: { id: number; name: string };
 }

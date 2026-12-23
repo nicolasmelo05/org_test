@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import {
   RESULT_STATUSES,
-  type ItemPlatform,
+  type Platform,
   type PlatformProgress,
   type Priority,
   type ResultStatus,
@@ -48,7 +48,7 @@ export const StatusBadge = ({ status }: { status: ResultStatus }) => (
   <span className={`badge st-${status}`}>{statusLabel[status]}</span>
 );
 
-export const PlatformBadge = ({ platform }: { platform: ItemPlatform }) => (
+export const PlatformBadge = ({ platform }: { platform: Platform }) => (
   <span className="badge badge-plain">{platformLabel[platform]}</span>
 );
 

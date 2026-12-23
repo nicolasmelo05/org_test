@@ -74,7 +74,7 @@ CREATE TABLE IF NOT EXISTS run_items (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
   run_id      INTEGER NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
   case_id     INTEGER REFERENCES test_cases(id) ON DELETE SET NULL,
-  platform    TEXT NOT NULL CHECK (platform IN ('android', 'ios', 'any')),
+  platform    TEXT NOT NULL CHECK (platform IN ('android', 'ios')),
   snapshot    TEXT NOT NULL,
   status      TEXT NOT NULL DEFAULT 'not_executed',
   assignee_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
@@ -98,12 +98,42 @@ CREATE TABLE IF NOT EXISTS run_item_history (
 );
 `;
 
-/** Remove colunas de versões anteriores: a plataforma deixou de ser do TC e passou para a execução. */
+/**
+ * Atualiza bancos de versões anteriores:
+ *  - a plataforma deixou de ser do TC e passou para a execução;
+ *  - o antigo resultado único ('any'), que valia para as duas plataformas, vira um resultado para
+ *    Android e outro para iOS, com as mesmas anotações e histórico.
+ */
 function migrate(db: Db): void {
   const hasColumn = (table: string, column: string) =>
     get(db, 'SELECT 1 FROM pragma_table_info(?) WHERE name = ?', table, column) !== undefined;
   if (hasColumn('test_cases', 'platform')) db.exec('ALTER TABLE test_cases DROP COLUMN platform');
   if (hasColumn('runs', 'mode')) db.exec('ALTER TABLE runs DROP COLUMN mode');
+
+  const single = all<{ id: number }>(db, "SELECT id FROM run_items WHERE platform = 'any'");
+  if (single.length === 0) return;
+  transaction(db, () => {
+    for (const { id } of single) {
+      exec(db, "UPDATE run_items SET platform = 'android' WHERE id = ?", id);
+      const { lastInsertRowid } = exec(
+        db,
+        `INSERT INTO run_items (run_id, case_id, platform, snapshot, status, assignee_id,
+                                executed_by, executed_at, notes, bug_ref, position, updated_at)
+         SELECT run_id, case_id, 'ios', snapshot, status, assignee_id,
+                executed_by, executed_at, notes, bug_ref, position, updated_at
+           FROM run_items WHERE id = ?`,
+        id,
+      );
+      exec(
+        db,
+        `INSERT INTO run_item_history (item_id, from_status, to_status, user_id, at)
+         SELECT ?, from_status, to_status, user_id, at
+           FROM run_item_history WHERE item_id = ? ORDER BY id`,
+        Number(lastInsertRowid),
+        id,
+      );
+    }
+  });
 }
 
 /** Abre (e migra) o banco. Use ':memory:' nos testes. */
