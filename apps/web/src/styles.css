@@ -817,3 +817,46 @@ fieldset {
   flex-basis: 100%;
   margin: 0;
 }
+
+/* Resultados por plataforma dentro do mesmo TC */
+.run-platforms {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.result-line {
+  display: grid;
+  grid-template-columns: 76px 112px minmax(130px, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+}
+.result-line > .badge {
+  justify-self: start;
+}
+.result-line + .result-line {
+  border-top: 1px dashed #e6ebf0;
+  margin-top: 4px;
+  padding-top: 4px;
+}
+.platform-panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+}
+.platform-panel + .platform-panel {
+  margin-top: 12px;
+}
+.platform-panel > header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.run-platforms .badge {
+  background: #e1e8f0;
+}
+.platform-panel .history {
+  margin-top: 10px;
+}

@@ -12,30 +12,53 @@ import {
 } from '@test-hub/shared';
 import { api } from '../api';
 import { CaseHistory } from '../components/CaseHistory';
+import { CaseText } from '../components/CaseText';
 import {
   Empty,
   ErrorNote,
   PlatformBadge,
   PriorityBadge,
+  RunPlatforms,
   StackedBar,
   StatusBadge,
   StatusLegend,
-  TagChips,
 } from '../components/ui';
-import { formatDateTime, modeLabel, platformLabel, statusLabel } from '../labels';
+import { formatDateTime, platformLabel, statusLabel } from '../labels';
+import { groupByCase } from '../runs';
 import { useSession } from '../session';
 
-const ACTIONS: { status: ResultStatus; label: string; className: string }[] = [
+interface Action {
+  status: ResultStatus;
+  label: string;
+  className?: string;
+  title?: string;
+}
+
+/** Botões que ficam sempre à mão, na linha de cada plataforma. */
+const QUICK_ACTIONS: Action[] = [
   { status: 'in_progress', label: 'Iniciar', className: 'btn-start' },
   { status: 'passed', label: 'Passou', className: 'btn-pass' },
   { status: 'failed', label: 'Falhou', className: 'btn-fail' },
-  { status: 'blocked', label: 'Bloqueado', className: '' },
-  { status: 'not_applicable', label: 'Não se aplica', className: '' },
-  { status: 'skipped', label: 'Pular', className: '' },
-  { status: 'not_executed', label: 'Zerar', className: '' },
+  { status: 'not_applicable', label: 'N/A', title: 'Não se aplica nesta plataforma' },
+];
+const OTHER_ACTIONS: Action[] = [
+  { status: 'blocked', label: 'Bloqueado' },
+  { status: 'skipped', label: 'Pular' },
+  { status: 'not_executed', label: 'Zerar' },
 ];
 
-function ItemDetails({ run, item, editable }: { run: Run; item: RunItem; editable: boolean }) {
+/** Anotações e demais resultados de um TC em uma plataforma. */
+function ItemPanel({
+  run,
+  item,
+  editable,
+  onApply,
+}: {
+  run: Run;
+  item: RunItem;
+  editable: boolean;
+  onApply: (item: RunItem, status: ResultStatus) => void;
+}) {
   const queryClient = useQueryClient();
   const { users } = useSession();
   const [notes, setNotes] = useState(item.notes);
@@ -56,84 +79,70 @@ function ItemDetails({ run, item, editable }: { run: Run; item: RunItem; editabl
     queryKey: ['history', run.id, item.id],
     queryFn: () => api.get<HistoryEntry[]>(`/api/runs/${run.id}/items/${item.id}/history`),
   });
-  const snap = item.snapshot;
 
   return (
-    <div className="details">
-      <div className="details-cols">
-        <div>
-          {snap.scenario && (
-            <p>
-              <strong>Cenário</strong>
-              <br />
-              {snap.scenario}
-            </p>
-          )}
-          {snap.preconditions && (
-            <p>
-              <strong>Pré-condição</strong>
-              <br />
-              {snap.preconditions}
-            </p>
-          )}
-          <p>
-            <strong>O que precisa ser feito</strong>
-            <br />
-            <span className="pre">{snap.steps || '—'}</span>
-          </p>
-          <p>
-            <strong>Resultado esperado</strong>
-            <br />
-            {snap.expected || '—'}
-          </p>
-          <TagChips tags={snap.tags} />
-        </div>
-        <div className="form">
+    <section className="platform-panel">
+      <header>
+        <PlatformBadge platform={item.platform} />
+        <StatusBadge status={item.status} />
+        <span className="spacer" />
+        {editable &&
+          OTHER_ACTIONS.map((action) => (
+            <button
+              key={action.status}
+              className="btn btn-small"
+              disabled={item.status === action.status}
+              onClick={() => onApply(item, action.status)}
+            >
+              {action.label}
+            </button>
+          ))}
+      </header>
+      <div className="form">
+        <label>
+          Observações
+          <textarea
+            ref={notesRef}
+            rows={3}
+            value={notes}
+            disabled={!editable}
+            placeholder="Anotações sobre este teste"
+            onChange={(e) => setNotes(e.target.value)}
+            onBlur={() => notes !== item.notes && patch.mutate({ notes })}
+          />
+        </label>
+        <div className="form-row">
           <label>
-            Observações
-            <textarea
-              ref={notesRef}
-              rows={4}
-              value={notes}
+            ID do bug (texto livre)
+            <input
+              value={bugRef}
               disabled={!editable}
-              placeholder="Anotações sobre este teste"
-              onChange={(e) => setNotes(e.target.value)}
-              onBlur={() => notes !== item.notes && patch.mutate({ notes })}
+              onChange={(e) => setBugRef(e.target.value)}
+              onBlur={() => bugRef !== item.bugRef && patch.mutate({ bugRef })}
+              placeholder="BUG-123"
             />
           </label>
-          <div className="form-row">
-            <label>
-              ID do bug (texto livre)
-              <input
-                value={bugRef}
-                disabled={!editable}
-                onChange={(e) => setBugRef(e.target.value)}
-                onBlur={() => bugRef !== item.bugRef && patch.mutate({ bugRef })}
-                placeholder="BUG-123"
-              />
-            </label>
-            <label>
-              Responsável
-              <select
-                value={item.assignee?.id ?? ''}
-                disabled={!editable}
-                onChange={(e) =>
-                  patch.mutate({ assigneeId: e.target.value ? Number(e.target.value) : null })
-                }
-              >
-                <option value="">Ninguém</option>
-                {users
-                  .filter((u) => u.role !== 'viewer')
-                  .map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.name}
-                    </option>
-                  ))}
-              </select>
-            </label>
-          </div>
-          <ErrorNote error={patch.error} />
+          <label>
+            Responsável
+            <select
+              value={item.assignee?.id ?? ''}
+              disabled={!editable}
+              onChange={(e) =>
+                patch.mutate({ assigneeId: e.target.value ? Number(e.target.value) : null })
+              }
+            >
+              <option value="">Ninguém</option>
+              {users
+                .filter((u) => u.role !== 'viewer')
+                .map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.name}
+                  </option>
+                ))}
+            </select>
+          </label>
         </div>
+        <ErrorNote error={patch.error} />
       </div>
       {history.length > 0 && (
         <div className="history">
@@ -148,8 +157,7 @@ function ItemDetails({ run, item, editable }: { run: Run; item: RunItem; editabl
           </ul>
         </div>
       )}
-      {item.caseId && <CaseHistory caseId={item.caseId} currentRunId={run.id} />}
-    </div>
+    </section>
   );
 }
 
@@ -161,7 +169,7 @@ export function RunPage() {
   const [statusFilter, setStatusFilter] = useState<ResultStatus | ''>('');
   const [platformFilter, setPlatformFilter] = useState<ItemPlatform | ''>('');
   const [q, setQ] = useState('');
-  const [expanded, setExpanded] = useState<number | null>(null);
+  const [expanded, setExpanded] = useState<string | null>(null);
 
   const { data: run, error } = useQuery({
     queryKey: ['run', id],
@@ -192,7 +200,7 @@ export function RunPage() {
   const editable = open && canWrite;
   const { progress } = run;
   const term = q.trim().toLowerCase();
-  const items = run.items.filter(
+  const visible = run.items.filter(
     (item) =>
       (!statusFilter || item.status === statusFilter) &&
       (!platformFilter || item.platform === platformFilter) &&
@@ -201,13 +209,18 @@ export function RunPage() {
         item.snapshot.code.toLowerCase().includes(term)),
   );
 
+  const groups = groupByCase(visible);
+  const toggle = (code: string) => setExpanded(expanded === code ? null : code);
+
   const apply = (item: RunItem, status: ResultStatus) => {
     // Aviso de conflito: outra pessoa já está executando este mesmo TC.
     const other =
       item.status === 'in_progress' && item.executedBy && item.executedBy.id !== user?.id;
     if (
       other &&
-      !window.confirm(`${item.executedBy?.name} já está executando este TC. Continuar mesmo assim?`)
+      !window.confirm(
+        `${item.executedBy?.name} já está executando este TC no ${platformLabel[item.platform]}. Continuar mesmo assim?`,
+      )
     ) {
       return;
     }
@@ -228,10 +241,11 @@ export function RunPage() {
             </span>
           </h1>
           <p className="muted">
-            Plano {run.planName} · build {run.buildVersion || '—'} · {modeLabel[run.mode]} · início{' '}
+            Plano {run.planName} · build {run.buildVersion || '—'} · início{' '}
             {formatDateTime(run.createdAt)}
             {run.closedAt && ` · encerrada ${formatDateTime(run.closedAt)}`}
           </p>
+          <RunPlatforms platforms={run.platforms} />
         </div>
         <div className="actions">
           {isAdmin && (
@@ -266,7 +280,7 @@ export function RunPage() {
           <strong className="big">
             {progress.done} de {progress.total}
           </strong>
-          <span className="muted">cumpridos ({progress.percent}%)</span>
+          <span className="muted">resultados cumpridos ({progress.percent}%)</span>
           {open && !progress.canClose && (
             <span className="muted small">
               · faltam {progress.total - progress.done} para poder encerrar (Não executado, Em
@@ -298,7 +312,7 @@ export function RunPage() {
               </option>
             ))}
           </select>
-          {run.mode === 'separate' && (
+          {run.platforms.length > 1 && (
             <select
               value={platformFilter}
               onChange={(e) => setPlatformFilter(e.target.value as ItemPlatform | '')}
@@ -310,7 +324,7 @@ export function RunPage() {
           )}
         </div>
 
-        {items.length === 0 ? (
+        {groups.length === 0 ? (
           <Empty>Nenhum TC com esses filtros.</Empty>
         ) : (
           <table className="table">
@@ -319,85 +333,83 @@ export function RunPage() {
                 <th>ID</th>
                 <th>Título</th>
                 <th>Prioridade</th>
-                <th>Plataforma</th>
-                <th>Status</th>
-                <th>Executado por</th>
+                <th>Resultado por plataforma</th>
                 <th />
               </tr>
             </thead>
             <tbody>
-              {items.map((item) => (
-                <Fragment key={item.id}>
-                  <tr className={expanded === item.id ? 'row-open' : ''}>
-                    <td className="mono">{item.snapshot.code}</td>
+              {groups.map(({ code, caseId, snapshot, items }) => (
+                <Fragment key={code}>
+                  <tr className={expanded === code ? 'row-open' : ''}>
+                    <td className="mono">{code}</td>
                     <td>
-                      <button
-                        className="link"
-                        onClick={() => setExpanded(expanded === item.id ? null : item.id)}
-                      >
-                        {item.snapshot.title}
+                      <button className="link" onClick={() => toggle(code)}>
+                        {snapshot.title}
                       </button>
-                      {item.notes && <span title={item.notes}> 📝</span>}
                     </td>
                     <td>
-                      <PriorityBadge priority={item.snapshot.priority} />
+                      <PriorityBadge priority={snapshot.priority} />
                     </td>
-                    <td>
-                      <PlatformBadge platform={item.platform} />
+                    <td className="results">
+                      {items.map((item) => (
+                        <div key={item.id} className="result-line">
+                          <PlatformBadge platform={item.platform} />
+                          <StatusBadge status={item.status} />
+                          <span className="muted small">
+                            {item.executedBy ? (
+                              <>
+                                {item.executedBy.name}
+                                <br />
+                                {formatDateTime(item.executedAt)}
+                              </>
+                            ) : (
+                              item.assignee && <>atribuído a {item.assignee.name}</>
+                            )}
+                            {item.notes && <span title={item.notes}> 📝</span>}
+                          </span>
+                          {editable && (
+                            <span className="row-actions quick">
+                              {QUICK_ACTIONS.map((action) => (
+                                <button
+                                  key={action.status}
+                                  className={`btn btn-small ${action.className ?? ''}`}
+                                  title={action.title}
+                                  aria-label={`${action.title ?? action.label}: ${code} ${platformLabel[item.platform]}`}
+                                  disabled={item.status === action.status}
+                                  onClick={() => apply(item, action.status)}
+                                >
+                                  {action.label}
+                                </button>
+                              ))}
+                            </span>
+                          )}
+                        </div>
+                      ))}
                     </td>
-                    <td>
-                      <StatusBadge status={item.status} />
-                    </td>
-                    <td className="muted small">
-                      {item.executedBy ? (
-                        <>
-                          {item.executedBy.name}
-                          <br />
-                          {formatDateTime(item.executedAt)}
-                        </>
-                      ) : (
-                        item.assignee && <>atribuído a {item.assignee.name}</>
-                      )}
-                    </td>
-                    <td className="row-actions quick">
-                      {editable &&
-                        ACTIONS.slice(0, 3).map((action) => (
-                          <button
-                            key={action.status}
-                            className={`btn btn-small ${action.className}`}
-                            disabled={item.status === action.status}
-                            onClick={() => apply(item, action.status)}
-                          >
-                            {action.label}
-                          </button>
-                        ))}
-                      <button
-                        className="btn btn-small"
-                        onClick={() => setExpanded(expanded === item.id ? null : item.id)}
-                      >
-                        {expanded === item.id ? 'Fechar' : 'Detalhes'}
+                    <td className="row-actions">
+                      <button className="btn btn-small" onClick={() => toggle(code)}>
+                        {expanded === code ? 'Fechar' : 'Detalhes'}
                       </button>
                     </td>
                   </tr>
-                  {expanded === item.id && (
+                  {expanded === code && (
                     <tr className="details-row">
-                      <td colSpan={7}>
-                        {editable && (
-                          <div className="more-actions">
-                            <span className="muted small">Outros resultados:</span>
-                            {ACTIONS.slice(3).map((action) => (
-                              <button
-                                key={action.status}
-                                className="btn btn-small"
-                                disabled={item.status === action.status}
-                                onClick={() => apply(item, action.status)}
-                              >
-                                {action.label}
-                              </button>
+                      <td colSpan={5}>
+                        <div className="details-cols">
+                          <CaseText snapshot={snapshot} />
+                          <div>
+                            {items.map((item) => (
+                              <ItemPanel
+                                key={item.id}
+                                run={run}
+                                item={item}
+                                editable={editable}
+                                onApply={apply}
+                              />
                             ))}
                           </div>
-                        )}
-                        <ItemDetails run={run} item={item} editable={editable} />
+                        </div>
+                        {caseId && <CaseHistory caseId={caseId} currentRunId={run.id} />}
                       </td>
                     </tr>
                   )}

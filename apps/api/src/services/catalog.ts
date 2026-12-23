@@ -5,7 +5,6 @@ import {
   type CaseStatus,
   type Folder,
   type FolderInput,
-  type Platform,
   type Priority,
   type Tag,
   type TestCase,
@@ -143,7 +142,6 @@ export interface CaseRow {
   steps: string;
   expected: string;
   priority: Priority;
-  platform: Platform;
   status: CaseStatus;
   created_at: string;
   updated_at: string;
@@ -174,7 +172,6 @@ export function hydrateCases(db: Db, rows: CaseRow[]): TestCase[] {
     steps: row.steps,
     expected: row.expected,
     priority: row.priority,
-    platform: row.platform,
     status: row.status,
     tags: byCase.get(row.id) ?? [],
     createdAt: row.created_at,
@@ -188,7 +185,6 @@ export interface CaseFilters {
   folderId?: number | undefined;
   tagId?: number | undefined;
   priority?: Priority[] | undefined;
-  platform?: Platform | undefined;
   status?: CaseStatus[] | undefined;
 }
 
@@ -215,10 +211,6 @@ export function listCases(db: Db, filters: CaseFilters = {}): TestCase[] {
   if (filters.priority?.length) {
     where.push(`c.priority IN (${filters.priority.map(() => '?').join(',')})`);
     params.push(...filters.priority);
-  }
-  if (filters.platform) {
-    where.push(`c.platform IN (?, 'both')`);
-    params.push(filters.platform);
   }
   if (filters.status?.length) {
     where.push(`c.status IN (${filters.status.map(() => '?').join(',')})`);
@@ -261,8 +253,8 @@ export function createCase(db: Db, input: CaseInput, user: User | null): TestCas
     const { lastInsertRowid } = exec(
       db,
       `INSERT INTO test_cases (folder_id, title, scenario, preconditions, steps, expected,
-                               priority, platform, status, created_by, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                               priority, status, created_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       input.folderId,
       input.title,
       input.scenario,
@@ -270,7 +262,6 @@ export function createCase(db: Db, input: CaseInput, user: User | null): TestCas
       input.steps,
       input.expected,
       input.priority,
-      input.platform,
       input.status,
       user?.id ?? null,
       stamp,
@@ -290,7 +281,6 @@ const CASE_COLUMNS: Record<string, string> = {
   steps: 'steps',
   expected: 'expected',
   priority: 'priority',
-  platform: 'platform',
   status: 'status',
 };
 
@@ -327,7 +317,6 @@ export function duplicateCase(db: Db, id: number, user: User | null): TestCase {
       steps: original.steps,
       expected: original.expected,
       priority: original.priority,
-      platform: original.platform,
       status: 'draft',
       tagIds: original.tags.map((t) => t.id),
     },

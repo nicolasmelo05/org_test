@@ -4,53 +4,60 @@ import { setup } from './helpers';
 
 async function planWithCases(env: ReturnType<typeof setup>) {
   const { call, tester } = env;
-  const make = async (title: string, platform: string) =>
+  const make = async (title: string) =>
     (
       await call('POST', '/api/cases', {
         as: tester,
-        body: { title, platform, priority: 'highest' },
+        body: { title, priority: 'highest' },
       })
     ).json.id as number;
-  const both = await make('Armar central', 'both');
-  const android = await make('Adicionar câmera na rede 5 GHz', 'android');
-  const ios = await make('Girar a imagem ao vivo', 'ios');
+  const armar = await make('Armar central');
+  const camera = await make('Adicionar câmera na rede 5 GHz');
+  const girar = await make('Girar a imagem ao vivo');
   const plan = (
     await call('POST', '/api/plans', {
       as: tester,
-      body: { name: 'Smoke', caseIds: [both, android, ios] },
+      body: { name: 'Smoke', caseIds: [armar, camera, girar] },
     })
   ).json;
-  return { plan, both, android, ios };
+  return { plan, armar };
 }
 
-const startRun = (env: ReturnType<typeof setup>, planId: number, mode: string) =>
+const startRun = (env: ReturnType<typeof setup>, planId: number, platforms: string[]) =>
   env.call('POST', '/api/runs', {
     as: env.tester,
-    body: { planId, name: 'Smoke 2.4.0', buildVersion: '2.4.0', mode },
+    body: { planId, name: 'Smoke 2.4.0', buildVersion: '2.4.0', platforms },
   });
 
-test('modo separado cria um item por plataforma; modo único cria um por TC', async () => {
+test('quem cria a execução escolhe as plataformas, e cada TC ganha um resultado por plataforma', async () => {
   const env = setup();
+  const { call, tester } = env;
   const { plan } = await planWithCases(env);
+  const platformsOf = (run: { items: { platform: string }[] }) => run.items.map((i) => i.platform);
 
-  const separate = (await startRun(env, plan.id, 'separate')).json;
-  // "both" vira Android + iOS; os outros dois TCs ficam com uma plataforma cada.
-  assert.equal(separate.items.length, 4);
-  assert.deepEqual(
-    separate.items.map((i: { platform: string }) => i.platform),
-    ['android', 'ios', 'android', 'ios'],
-  );
+  const both = (await startRun(env, plan.id, ['ios', 'android'])).json;
+  assert.deepEqual(platformsOf(both), ['android', 'ios', 'android', 'ios', 'android', 'ios']);
+  await call('PATCH', `/api/runs/${both.id}/items/${both.items[1].id}`, {
+    as: tester,
+    body: { status: 'not_applicable' },
+  });
+  assert.deepEqual((await call('GET', `/api/runs/${both.id}`)).json.platforms, [
+    { platform: 'android', total: 3, done: 0 },
+    { platform: 'ios', total: 3, done: 1 },
+  ]);
 
-  const single = (await startRun(env, plan.id, 'single')).json;
-  assert.equal(single.items.length, 3);
-  assert.ok(single.items.every((i: { platform: string }) => i.platform === 'any'));
+  const ios = (await startRun(env, plan.id, ['ios'])).json;
+  assert.deepEqual(platformsOf(ios), ['ios', 'ios', 'ios']);
+  assert.deepEqual(ios.platforms, [{ platform: 'ios', total: 3, done: 0 }]);
+
+  assert.equal((await startRun(env, plan.id, [])).status, 400);
 });
 
 test('só encerra quando todos os TCs foram cumpridos', async () => {
   const env = setup();
   const { call, tester } = env;
   const { plan } = await planWithCases(env);
-  const run = (await startRun(env, plan.id, 'single')).json;
+  const run = (await startRun(env, plan.id, ['android'])).json;
   const [a, b, c] = run.items;
 
   const patch = (item: { id: number }, status: string) =>
@@ -79,7 +86,7 @@ test('cada resultado registra quem executou, e as trocas ficam no histórico', a
   const env = setup();
   const { call, tester, admin } = env;
   const { plan } = await planWithCases(env);
-  const run = (await startRun(env, plan.id, 'single')).json;
+  const run = (await startRun(env, plan.id, ['android'])).json;
   const item = run.items[0];
   const url = `/api/runs/${run.id}/items/${item.id}`;
 
@@ -110,11 +117,11 @@ test('cada resultado registra quem executou, e as trocas ficam no histórico', a
 test('editar o TC ou o plano depois não altera execuções já criadas', async () => {
   const env = setup();
   const { call, tester, admin } = env;
-  const { plan, both } = await planWithCases(env);
-  const run = (await startRun(env, plan.id, 'single')).json;
+  const { plan, armar } = await planWithCases(env);
+  const run = (await startRun(env, plan.id, ['android'])).json;
 
-  await call('PATCH', `/api/cases/${both}`, { as: tester, body: { title: 'Título editado' } });
-  await call('PUT', `/api/plans/${plan.id}/cases`, { as: tester, body: { caseIds: [both] } });
+  await call('PATCH', `/api/cases/${armar}`, { as: tester, body: { title: 'Título editado' } });
+  await call('PUT', `/api/plans/${plan.id}/cases`, { as: tester, body: { caseIds: [armar] } });
 
   const reloaded = (await call('GET', `/api/runs/${run.id}`)).json;
   assert.equal(reloaded.items.length, 3);
@@ -122,7 +129,7 @@ test('editar o TC ou o plano depois não altera execuções já criadas', async 
 
   // Mesmo apagando o plano e o TC, o histórico da execução continua.
   await call('DELETE', `/api/plans/${plan.id}`, { as: admin });
-  await call('DELETE', `/api/cases/${both}`, { as: admin });
+  await call('DELETE', `/api/cases/${armar}`, { as: admin });
   const afterDelete = (await call('GET', `/api/runs/${run.id}`)).json;
   assert.equal(afterDelete.items.length, 3);
   assert.equal(afterDelete.planName, 'Smoke');
@@ -131,8 +138,8 @@ test('editar o TC ou o plano depois não altera execuções já criadas', async 
 test('um plano é reaproveitado em execuções de versões futuras', async () => {
   const env = setup();
   const { plan } = await planWithCases(env);
-  const first = (await startRun(env, plan.id, 'single')).json;
-  const second = (await startRun(env, plan.id, 'single')).json;
+  const first = (await startRun(env, plan.id, ['android'])).json;
+  const second = (await startRun(env, plan.id, ['android'])).json;
   assert.notEqual(first.id, second.id);
   assert.equal(second.items.length, first.items.length);
 });
@@ -141,7 +148,7 @@ test('o painel ao vivo lista execuções abertas e quem está testando o quê', 
   const env = setup();
   const { call, tester } = env;
   const { plan } = await planWithCases(env);
-  const run = (await startRun(env, plan.id, 'single')).json;
+  const run = (await startRun(env, plan.id, ['android'])).json;
   await call('PATCH', `/api/runs/${run.id}/items/${run.items[0].id}`, {
     as: tester,
     body: { status: 'in_progress' },
@@ -180,16 +187,16 @@ test('mudanças publicam eventos para o painel ao vivo', async () => {
 test('histórico do TC mostra as 5 últimas versões, com o resultado mais recente de cada plataforma', async () => {
   const env = setup();
   const { call, tester } = env;
-  const { plan, both } = await planWithCases(env);
+  const { plan, armar } = await planWithCases(env);
 
   const run = async (buildVersion: string, android?: string, ios?: string) => {
     const created = (
       await call('POST', '/api/runs', {
         as: tester,
-        body: { planId: plan.id, name: `Smoke ${buildVersion}`, buildVersion, mode: 'separate' },
+        body: { planId: plan.id, name: `Smoke ${buildVersion}`, buildVersion },
       })
     ).json;
-    const items = created.items.filter((i: { caseId: number }) => i.caseId === both);
+    const items = created.items.filter((i: { caseId: number }) => i.caseId === armar);
     for (const [index, status] of [android, ios].entries()) {
       if (!status) continue;
       await call('PATCH', `/api/runs/${created.id}/items/${items[index].id}`, {
@@ -200,7 +207,7 @@ test('histórico do TC mostra as 5 últimas versões, com o resultado mais recen
     }
   };
   const history = async () =>
-    (await call('GET', `/api/cases/${both}/history`)).json.map(
+    (await call('GET', `/api/cases/${armar}/history`)).json.map(
       (v: { version: string; results: { platform: string; status: string }[] }) => [
         v.version,
         ...v.results.map((r) => `${r.platform}:${r.status}`),

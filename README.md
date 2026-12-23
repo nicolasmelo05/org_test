@@ -58,21 +58,21 @@ docs/             requisitos e arquitetura
 
 ## Cobertura dos requisitos
 
-| Área                                                                             | Status                                    |
-| -------------------------------------------------------------------------------- | ----------------------------------------- |
-| TCs (ID automático, título, cenário, passos, pré-condição, esperado, prioridade) | Feito                                     |
-| Pastas (árvore), tags vivas, busca por ID e título                               | Feito                                     |
-| Planos salvos, editáveis e reutilizáveis (TC a TC, pasta, filtro)                | Feito                                     |
-| Execução: status, observações, histórico, responsável, resultado separado/único  | Feito                                     |
-| Histórico do TC nas últimas 5 versões                                            | Feito                                     |
-| Encerrar só com todos cumpridos (inclui "Não se aplica"; "Pulado" não conta)     | Feito                                     |
-| Painel ao vivo com espectadores ilimitados                                       | Feito                                     |
-| Perfis admin / testador / espectador (só admin apaga)                            | Feito                                     |
-| Login real / SSO                                                                 | Pendente                                  |
-| Importação da planilha atual                                                     | Pendente (precisa do formato da planilha) |
-| Anexos (prints), exportação de relatório (PDF/CSV)                               | Pendente                                  |
-| Integração com Jira e resultados do Maestro                                      | Pendente                                  |
-| Comparar execuções, reordenar TCs no plano                                       | Pendente                                  |
+| Área                                                                                        | Status                                    |
+| ------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| TCs (ID automático, título, cenário, passos, pré-condição, esperado, prioridade)            | Feito                                     |
+| Pastas (árvore), tags vivas, busca por ID e título                                          | Feito                                     |
+| Planos salvos, editáveis e reutilizáveis (TC a TC, pasta, filtro)                           | Feito                                     |
+| Execução: status, observações, histórico, responsável, resultado por plataforma no mesmo TC | Feito                                     |
+| Histórico do TC nas últimas 5 versões                                                       | Feito                                     |
+| Encerrar só com todos cumpridos (inclui "Não se aplica"; "Pulado" não conta)                | Feito                                     |
+| Painel ao vivo com espectadores ilimitados                                                  | Feito                                     |
+| Perfis admin / testador / espectador (só admin apaga)                                       | Feito                                     |
+| Login real / SSO                                                                            | Pendente                                  |
+| Importação da planilha atual                                                                | Pendente (precisa do formato da planilha) |
+| Anexos (prints), exportação de relatório (PDF/CSV)                                          | Pendente                                  |
+| Integração com Jira e resultados do Maestro                                                 | Pendente                                  |
+| Comparar execuções, reordenar TCs no plano                                                  | Pendente                                  |
 
 Detalhes das decisões em [`docs/requisitos.md`](docs/requisitos.md) e
 [`docs/arquitetura.md`](docs/arquitetura.md).

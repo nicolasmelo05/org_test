@@ -7,11 +7,15 @@ import { z } from 'zod';
 export const PRIORITIES = ['highest', 'high', 'medium', 'low', 'lowest'] as const;
 export type Priority = (typeof PRIORITIES)[number];
 
-export const PLATFORMS = ['android', 'ios', 'both'] as const;
+/** O TC vale para as duas plataformas; quais serão testadas é decidido em cada execução. */
+export const PLATFORMS = ['android', 'ios'] as const;
 export type Platform = (typeof PLATFORMS)[number];
 
-/** Plataforma de um item de execução. `any` = resultado único (modo "single"). */
-export type ItemPlatform = 'android' | 'ios' | 'any';
+/**
+ * Plataforma de um item de execução. `any` só existe em execuções antigas, de quando
+ * era possível registrar um resultado único para Android e iOS.
+ */
+export type ItemPlatform = Platform | 'any';
 
 export const CASE_STATUSES = ['draft', 'approved', 'obsolete'] as const;
 export type CaseStatus = (typeof CASE_STATUSES)[number];
@@ -40,9 +44,6 @@ export const DONE_STATUSES: readonly ResultStatus[] = [
 
 export const ROLES = ['admin', 'tester', 'viewer'] as const;
 export type Role = (typeof ROLES)[number];
-
-export const RUN_MODES = ['separate', 'single'] as const;
-export type RunMode = (typeof RUN_MODES)[number];
 
 export const isDone = (status: ResultStatus): boolean => DONE_STATUSES.includes(status);
 
@@ -75,7 +76,6 @@ export const caseInput = z.object({
   steps: text().default(''),
   expected: text().default(''),
   priority: z.enum(PRIORITIES).default('medium'),
-  platform: z.enum(PLATFORMS).default('both'),
   status: z.enum(CASE_STATUSES).default('approved'),
   tagIds: z.array(z.number().int().positive()).default([]),
 });
@@ -91,7 +91,6 @@ export const casePatch = z.object({
   steps: text().optional(),
   expected: text().optional(),
   priority: z.enum(PRIORITIES).optional(),
-  platform: z.enum(PLATFORMS).optional(),
   status: z.enum(CASE_STATUSES).optional(),
   tagIds: z.array(z.number().int().positive()).optional(),
 });
@@ -115,7 +114,10 @@ export const runInput = z.object({
   planId: z.number().int().positive(),
   name: text(120).min(1),
   buildVersion: text(60).default(''),
-  mode: z.enum(RUN_MODES).default('separate'),
+  platforms: z
+    .array(z.enum(PLATFORMS))
+    .min(1, 'Escolha ao menos uma plataforma.')
+    .default([...PLATFORMS]),
 });
 export type RunInput = z.infer<typeof runInput>;
 
@@ -160,7 +162,6 @@ export interface TestCase {
   steps: string;
   expected: string;
   priority: Priority;
-  platform: Platform;
   status: CaseStatus;
   tags: { id: number; name: string }[];
   createdAt: string;
@@ -245,13 +246,20 @@ export interface RunProgress {
   canClose: boolean;
 }
 
+export interface PlatformProgress {
+  platform: ItemPlatform;
+  total: number;
+  done: number;
+}
+
 export interface RunSummary {
   id: number;
   planId: number | null;
   planName: string;
   name: string;
   buildVersion: string;
-  mode: RunMode;
+  /** Plataformas testadas nesta execução, com o andamento de cada uma. */
+  platforms: PlatformProgress[];
   status: 'open' | 'closed';
   createdBy: { id: number; name: string } | null;
   createdAt: string;

@@ -2,7 +2,6 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import {
   CASE_STATUSES,
-  PLATFORMS,
   PRIORITIES,
   caseInput,
   casePatch,
@@ -36,7 +35,6 @@ const caseQuery = z.object({
   folderId: z.coerce.number().int().positive().optional(),
   tagId: z.coerce.number().int().positive().optional(),
   priority: csv(z.enum(PRIORITIES)).optional(),
-  platform: z.enum(PLATFORMS).optional(),
   status: csv(z.enum(CASE_STATUSES)).optional(),
 });
 

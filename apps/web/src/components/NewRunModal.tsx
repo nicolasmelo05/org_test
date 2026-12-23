@@ -1,11 +1,22 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { PlanSummary, Run, RunMode } from '@test-hub/shared';
+import type { PlanSummary, Platform, Run } from '@test-hub/shared';
 import { api } from '../api';
 import { ErrorNote, Modal } from './ui';
 
-/** Inicia uma execução de um plano. Quem cria decide se o resultado é por plataforma ou único. */
+const BOTH: Platform[] = ['android', 'ios'];
+const PLATFORM_CHOICES: { label: string; hint: string; value: Platform[] }[] = [
+  {
+    label: 'Android e iOS',
+    hint: 'Cada TC recebe um resultado para cada plataforma.',
+    value: BOTH,
+  },
+  { label: 'Só Android', hint: 'Um resultado por TC.', value: ['android'] },
+  { label: 'Só iOS', hint: 'Um resultado por TC.', value: ['ios'] },
+];
+
+/** Inicia uma execução de um plano. Quem cria decide em quais plataformas ela será feita. */
 export function NewRunModal({ planId, onClose }: { planId?: number; onClose: () => void }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -16,7 +27,7 @@ export function NewRunModal({ planId, onClose }: { planId?: number; onClose: () 
   const [selectedPlan, setSelectedPlan] = useState<number | ''>(planId ?? '');
   const [name, setName] = useState('');
   const [buildVersion, setBuildVersion] = useState('');
-  const [mode, setMode] = useState<RunMode>('separate');
+  const [platforms, setPlatforms] = useState(BOTH);
 
   const plan = plans.find((p) => p.id === selectedPlan);
   const create = useMutation({
@@ -25,7 +36,7 @@ export function NewRunModal({ planId, onClose }: { planId?: number; onClose: () 
         planId: selectedPlan,
         name: name.trim() || `${plan?.name ?? 'Execução'} ${buildVersion}`.trim(),
         buildVersion,
-        mode,
+        platforms,
       }),
     onSuccess: (run) => {
       void queryClient.invalidateQueries();
@@ -73,27 +84,21 @@ export function NewRunModal({ planId, onClose }: { planId?: number; onClose: () 
           />
         </label>
         <fieldset>
-          <legend>Resultado</legend>
-          <label className="radio">
-            <input
-              type="radio"
-              checked={mode === 'separate'}
-              onChange={() => setMode('separate')}
-            />
-            <span>
-              <strong>Por plataforma</strong>
-              <small>
-                Cada TC gera um item para Android e outro para iOS, com resultados separados.
-              </small>
-            </span>
-          </label>
-          <label className="radio">
-            <input type="radio" checked={mode === 'single'} onChange={() => setMode('single')} />
-            <span>
-              <strong>Único</strong>
-              <small>Um resultado por TC, valendo para as duas plataformas.</small>
-            </span>
-          </label>
+          <legend>Onde vai ser testado</legend>
+          {PLATFORM_CHOICES.map(({ label, hint, value }) => (
+            <label key={label} className="radio">
+              <input
+                type="radio"
+                name="platforms"
+                checked={platforms === value}
+                onChange={() => setPlatforms(value)}
+              />
+              <span>
+                <strong>{label}</strong>
+                <small>{hint}</small>
+              </span>
+            </label>
+          ))}
         </fieldset>
         <ErrorNote error={create.error} />
         <footer className="form-actions">

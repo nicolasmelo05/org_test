@@ -4,8 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import type { RunSummary } from '@test-hub/shared';
 import { api } from '../api';
 import { NewRunModal } from '../components/NewRunModal';
-import { Empty, StackedBar } from '../components/ui';
-import { formatDateTime, modeLabel } from '../labels';
+import { Empty, RunPlatforms, StackedBar } from '../components/ui';
+import { formatDateTime } from '../labels';
 import { useSession } from '../session';
 
 export function RunsPage() {
@@ -38,7 +38,7 @@ export function RunsPage() {
               <th>Execução</th>
               <th>Plano</th>
               <th>Build</th>
-              <th>Resultado</th>
+              <th>Plataformas</th>
               <th className="wide-col">Progresso</th>
               <th>Situação</th>
               <th>Início</th>
@@ -53,11 +53,13 @@ export function RunsPage() {
                 </td>
                 <td>{run.planName}</td>
                 <td className="mono">{run.buildVersion || '—'}</td>
-                <td>{modeLabel[run.mode]}</td>
+                <td>
+                  <RunPlatforms platforms={run.platforms} />
+                </td>
                 <td>
                   <StackedBar counts={run.progress.counts} total={run.progress.total} />
                   <div className="muted small">
-                    {run.progress.done} de {run.progress.total} cumpridos
+                    {run.progress.done} de {run.progress.total} resultados
                   </div>
                 </td>
                 <td>

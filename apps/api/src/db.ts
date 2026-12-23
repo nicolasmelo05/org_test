@@ -30,7 +30,6 @@ CREATE TABLE IF NOT EXISTS test_cases (
   steps         TEXT NOT NULL DEFAULT '',
   expected      TEXT NOT NULL DEFAULT '',
   priority      TEXT NOT NULL DEFAULT 'medium',
-  platform      TEXT NOT NULL DEFAULT 'both',
   status        TEXT NOT NULL DEFAULT 'approved',
   created_by    INTEGER REFERENCES users(id) ON DELETE SET NULL,
   created_at    TEXT NOT NULL,
@@ -65,7 +64,6 @@ CREATE TABLE IF NOT EXISTS runs (
   plan_name     TEXT NOT NULL,
   name          TEXT NOT NULL,
   build_version TEXT NOT NULL DEFAULT '',
-  mode          TEXT NOT NULL CHECK (mode IN ('separate', 'single')),
   status        TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'closed')),
   created_by    INTEGER REFERENCES users(id) ON DELETE SET NULL,
   created_at    TEXT NOT NULL,
@@ -100,12 +98,21 @@ CREATE TABLE IF NOT EXISTS run_item_history (
 );
 `;
 
+/** Remove colunas de versões anteriores: a plataforma deixou de ser do TC e passou para a execução. */
+function migrate(db: Db): void {
+  const hasColumn = (table: string, column: string) =>
+    get(db, 'SELECT 1 FROM pragma_table_info(?) WHERE name = ?', table, column) !== undefined;
+  if (hasColumn('test_cases', 'platform')) db.exec('ALTER TABLE test_cases DROP COLUMN platform');
+  if (hasColumn('runs', 'mode')) db.exec('ALTER TABLE runs DROP COLUMN mode');
+}
+
 /** Abre (e migra) o banco. Use ':memory:' nos testes. */
 export function openDb(path = ':memory:'): Db {
   const db = new DatabaseSync(path);
   db.exec('PRAGMA journal_mode = WAL;');
   db.exec('PRAGMA foreign_keys = ON;');
   db.exec(SCHEMA);
+  migrate(db);
   return db;
 }
 

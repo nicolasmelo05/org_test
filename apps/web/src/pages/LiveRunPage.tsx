@@ -10,88 +10,57 @@ import {
 } from '@test-hub/shared';
 import { api } from '../api';
 import { CaseHistory } from '../components/CaseHistory';
+import { CaseText } from '../components/CaseText';
 import {
   Empty,
   ErrorNote,
   PlatformBadge,
   PriorityBadge,
+  RunPlatforms,
   StackedBar,
   StatusBadge,
   StatusLegend,
-  TagChips,
 } from '../components/ui';
-import { formatDateTime, modeLabel, statusLabel, timeAgo } from '../labels';
+import { groupByCase } from '../runs';
+import { formatDateTime, statusLabel, timeAgo } from '../labels';
 
 function ItemInfo({ run, item }: { run: Run; item: RunItem }) {
   const { data: history = [] } = useQuery({
     queryKey: ['history', run.id, item.id],
     queryFn: () => api.get<HistoryEntry[]>(`/api/runs/${run.id}/items/${item.id}/history`),
   });
-  const snap = item.snapshot;
   return (
-    <div className="details">
-      <div className="details-cols">
-        <div>
-          {snap.scenario && (
-            <p>
-              <strong>Cenário</strong>
-              <br />
-              {snap.scenario}
-            </p>
-          )}
-          {snap.preconditions && (
-            <p>
-              <strong>Pré-condição</strong>
-              <br />
-              {snap.preconditions}
-            </p>
-          )}
-          <p>
-            <strong>O que precisa ser feito</strong>
-            <br />
-            <span className="pre">{snap.steps || '—'}</span>
-          </p>
-          <p>
-            <strong>Resultado esperado</strong>
-            <br />
-            {snap.expected || '—'}
-          </p>
-          <TagChips tags={snap.tags} />
+    <section className="platform-panel">
+      <header>
+        <PlatformBadge platform={item.platform} />
+        <StatusBadge status={item.status} />
+      </header>
+      <p>
+        <strong>Observações</strong>
+        <br />
+        <span className="pre">{item.notes || '—'}</span>
+      </p>
+      {item.bugRef && (
+        <p>
+          <strong>Bug</strong>
+          <br />
+          {item.bugRef}
+        </p>
+      )}
+      {history.length > 0 && (
+        <div className="history">
+          <strong>Mudanças nesta execução</strong>
+          <ul>
+            {history.map((h) => (
+              <li key={h.id}>
+                {formatDateTime(h.at)} · {h.user.name}: {statusLabel[h.fromStatus]} →{' '}
+                <strong>{statusLabel[h.toStatus]}</strong>
+              </li>
+            ))}
+          </ul>
         </div>
-        <div>
-          <p>
-            <strong>Observações</strong>
-            <br />
-            <span className="pre">{item.notes || '—'}</span>
-          </p>
-          {item.bugRef && (
-            <p>
-              <strong>Bug</strong>
-              <br />
-              {item.bugRef}
-            </p>
-          )}
-          <p>
-            <strong>Mudanças nesta execução</strong>
-          </p>
-          {history.length === 0 ? (
-            <p className="muted small">Sem alterações ainda.</p>
-          ) : (
-            <div className="history">
-              <ul>
-                {history.map((h) => (
-                  <li key={h.id}>
-                    <span className="muted small">{formatDateTime(h.at)}</span> {h.user.name}:{' '}
-                    {statusLabel[h.fromStatus]} → <strong>{statusLabel[h.toStatus]}</strong>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
-      </div>
-      {item.caseId && <CaseHistory caseId={item.caseId} currentRunId={run.id} />}
-    </div>
+      )}
+    </section>
   );
 }
 
@@ -103,13 +72,13 @@ export function LiveRunPage() {
     queryFn: () => api.get<Run>(`/api/runs/${id}`),
   });
   const [filter, setFilter] = useState<ResultStatus | 'all'>('all');
-  const [openId, setOpenId] = useState<number | null>(null);
+  const [openCode, setOpenCode] = useState<string | null>(null);
 
   if (error) return <ErrorNote error={error} />;
   if (!run) return <Empty>Carregando…</Empty>;
 
   const inProgress = run.items.filter((i) => i.status === 'in_progress');
-  const rows = run.items.filter((i) => filter === 'all' || i.status === filter);
+  const groups = groupByCase(run.items.filter((i) => filter === 'all' || i.status === filter));
 
   return (
     <div className="stack">
@@ -121,10 +90,11 @@ export function LiveRunPage() {
           </p>
           <h1>{run.name}</h1>
           <p className="muted small">
-            Plano {run.planName} · build {run.buildVersion || '—'} · {modeLabel[run.mode]} · criada
-            por {run.createdBy?.name ?? '—'} em {formatDateTime(run.createdAt)}
+            Plano {run.planName} · build {run.buildVersion || '—'} · criada por{' '}
+            {run.createdBy?.name ?? '—'} em {formatDateTime(run.createdAt)}
             {run.status === 'closed' && ` · encerrada em ${formatDateTime(run.closedAt)}`}
           </p>
+          <RunPlatforms platforms={run.platforms} />
         </div>
         <div className="big-number">
           {run.progress.done}
@@ -175,7 +145,7 @@ export function LiveRunPage() {
             </button>
           ))}
         </div>
-        {rows.length === 0 ? (
+        {groups.length === 0 ? (
           <Empty>Nenhum teste com esse status.</Empty>
         ) : (
           <table className="table clickable">
@@ -183,37 +153,45 @@ export function LiveRunPage() {
               <tr>
                 <th>TC</th>
                 <th>Título</th>
-                <th>Plataforma</th>
                 <th>Prioridade</th>
-                <th>Status</th>
-                <th>Quem testou</th>
-                <th>Atualizado</th>
+                <th>Resultado por plataforma</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((item) => (
-                <Fragment key={item.id}>
-                  <tr onClick={() => setOpenId(openId === item.id ? null : item.id)}>
-                    <td className="mono">{item.snapshot.code}</td>
-                    <td>{item.snapshot.title}</td>
+              {groups.map(({ code, caseId, snapshot, items }) => (
+                <Fragment key={code}>
+                  <tr onClick={() => setOpenCode(openCode === code ? null : code)}>
+                    <td className="mono">{code}</td>
+                    <td>{snapshot.title}</td>
                     <td>
-                      <PlatformBadge platform={item.platform} />
+                      <PriorityBadge priority={snapshot.priority} />
                     </td>
-                    <td>
-                      <PriorityBadge priority={item.snapshot.priority} />
-                    </td>
-                    <td>
-                      <StatusBadge status={item.status} />
-                    </td>
-                    <td>{item.executedBy?.name ?? item.assignee?.name ?? '—'}</td>
-                    <td className="muted small">
-                      {item.status === 'not_executed' ? '—' : timeAgo(item.updatedAt)}
+                    <td className="results">
+                      {items.map((item) => (
+                        <div key={item.id} className="result-line">
+                          <PlatformBadge platform={item.platform} />
+                          <StatusBadge status={item.status} />
+                          <span className="muted small">
+                            {item.executedBy
+                              ? `${item.executedBy.name} · ${timeAgo(item.executedAt ?? item.updatedAt)}`
+                              : item.assignee && `atribuído a ${item.assignee.name}`}
+                          </span>
+                        </div>
+                      ))}
                     </td>
                   </tr>
-                  {openId === item.id && (
+                  {openCode === code && (
                     <tr className="details-row">
-                      <td colSpan={7}>
-                        <ItemInfo run={run} item={item} />
+                      <td colSpan={4}>
+                        <div className="details-cols">
+                          <CaseText snapshot={snapshot} />
+                          <div>
+                            {items.map((item) => (
+                              <ItemInfo key={item.id} run={run} item={item} />
+                            ))}
+                          </div>
+                        </div>
+                        {caseId && <CaseHistory caseId={caseId} currentRunId={run.id} />}
                       </td>
                     </tr>
                   )}

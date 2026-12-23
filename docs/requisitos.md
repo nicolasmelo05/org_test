@@ -17,7 +17,10 @@ Intelbras. Sem Jira por enquanto.
 - **Tags** são vivas: testador e admin criam, renomeiam e removem a qualquer momento.
 - **Planos** salvos, editáveis e reutilizáveis. Montagem TC a TC, por pasta, por filtro de
   tag/prioridade, ou combinando.
-- **Execução**: resultado separado por plataforma ou único (quem cria decide). Cada TC guarda
+- **Plataformas**: o TC vale sempre para Android e iOS. Quem cria a execução escolhe onde ela será
+  feita: Android e iOS, só Android ou só iOS. Se um TC não vale para uma delas, marca-se
+  "Não se aplica" naquela plataforma. (Substitui a opção de resultado único.)
+- **Execução**: cada TC aparece uma vez, com um resultado por plataforma. Cada resultado guarda
   status, observações, quem executou e histórico de mudanças.
 - **Histórico do TC**: mostra as 5 últimas versões em que o TC teve resultado, com o resultado mais
   recente de cada plataforma. Agrupa pela versão informada na execução; sem versão, usa o nome da

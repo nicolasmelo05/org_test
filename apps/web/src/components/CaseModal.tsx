@@ -2,7 +2,6 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import {
   CASE_STATUSES,
-  PLATFORMS,
   PRIORITIES,
   type CaseInput,
   type Tag,
@@ -10,7 +9,7 @@ import {
 } from '@test-hub/shared';
 import { api } from '../api';
 import { folderOptions, useFolders, useTags } from '../hooks';
-import { caseStatusLabel, platformLabel, priorityLabel } from '../labels';
+import { caseStatusLabel, priorityLabel } from '../labels';
 import { useSession } from '../session';
 import { CaseHistory } from './CaseHistory';
 import { ErrorNote, Modal } from './ui';
@@ -25,7 +24,6 @@ const blank = (folderId: number | null): Draft => ({
   steps: '',
   expected: '',
   priority: 'medium',
-  platform: 'both',
   status: 'approved',
   tagIds: [],
 });
@@ -54,7 +52,6 @@ export function CaseModal({
           steps: testCase.steps,
           expected: testCase.expected,
           priority: testCase.priority,
-          platform: testCase.platform,
           status: testCase.status,
           tagIds: testCase.tags.map((t) => t.id),
         }
@@ -165,20 +162,6 @@ export function CaseModal({
               {PRIORITIES.map((p) => (
                 <option key={p} value={p}>
                   {priorityLabel[p]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Plataforma
-            <select
-              value={draft.platform}
-              disabled={readOnly}
-              onChange={(e) => set({ platform: e.target.value as Draft['platform'] })}
-            >
-              {PLATFORMS.map((p) => (
-                <option key={p} value={p}>
-                  {platformLabel[p]}
                 </option>
               ))}
             </select>

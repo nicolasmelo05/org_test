@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import {
   RESULT_STATUSES,
   type ItemPlatform,
-  type Platform,
+  type PlatformProgress,
   type Priority,
   type ResultStatus,
   type StatusCounts,
@@ -48,8 +48,22 @@ export const StatusBadge = ({ status }: { status: ResultStatus }) => (
   <span className={`badge st-${status}`}>{statusLabel[status]}</span>
 );
 
-export const PlatformBadge = ({ platform }: { platform: Platform | ItemPlatform }) => (
+export const PlatformBadge = ({ platform }: { platform: ItemPlatform }) => (
   <span className="badge badge-plain">{platformLabel[platform]}</span>
+);
+
+/** Plataformas testadas em uma execução, com o andamento de cada uma. */
+export const RunPlatforms = ({ platforms }: { platforms: PlatformProgress[] }) => (
+  <span className="run-platforms">
+    {platforms.map(({ platform, done, total }) => (
+      <span key={platform} className="badge badge-plain" title={`${done} de ${total} cumpridos`}>
+        {platformLabel[platform]}{' '}
+        <strong>
+          {done}/{total}
+        </strong>
+      </span>
+    ))}
+  </span>
 );
 
 export const TagChips = ({ tags }: { tags: { id?: number; name: string }[] | string[] }) => (

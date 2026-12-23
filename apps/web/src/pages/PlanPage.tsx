@@ -5,7 +5,7 @@ import type { Plan } from '@test-hub/shared';
 import { api } from '../api';
 import { CaseFilterBar } from '../components/CaseFilterBar';
 import { NewRunModal } from '../components/NewRunModal';
-import { Empty, ErrorNote, PlatformBadge, PriorityBadge } from '../components/ui';
+import { Empty, ErrorNote, PriorityBadge } from '../components/ui';
 import { emptyFilter, useCases, type CaseFilter } from '../hooks';
 import { useSession } from '../session';
 
@@ -109,9 +109,6 @@ export function PlanPage() {
                     <td>{testCase.title}</td>
                     <td>
                       <PriorityBadge priority={testCase.priority} />
-                    </td>
-                    <td>
-                      <PlatformBadge platform={testCase.platform} />
                     </td>
                     <td className="row-actions">
                       {canWrite && (

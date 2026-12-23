@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { Folder, Platform, Priority, Tag, TestCase } from '@test-hub/shared';
+import type { Folder, Priority, Tag, TestCase } from '@test-hub/shared';
 import { api, queryString } from './api';
 
 export const useFolders = () =>
@@ -13,7 +13,6 @@ export interface CaseFilter {
   folderId: number | null;
   tagId: number | null;
   priority: Priority | '';
-  platform: Platform | '';
 }
 
 export const emptyFilter: CaseFilter = {
@@ -21,7 +20,6 @@ export const emptyFilter: CaseFilter = {
   folderId: null,
   tagId: null,
   priority: '',
-  platform: '',
 };
 
 export const useCases = (filter: CaseFilter) =>
@@ -34,7 +32,6 @@ export const useCases = (filter: CaseFilter) =>
           folderId: filter.folderId,
           tagId: filter.tagId,
           priority: filter.priority,
-          platform: filter.platform,
         })}`,
       ),
   });

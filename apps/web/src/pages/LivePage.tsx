@@ -2,8 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import type { LiveBoard } from '@test-hub/shared';
 import { api } from '../api';
-import { Empty, PlatformBadge, StackedBar, StatusLegend } from '../components/ui';
-import { modeLabel } from '../labels';
+import { Empty, PlatformBadge, RunPlatforms, StackedBar, StatusLegend } from '../components/ui';
 
 /** Painel para QA, PO e líder acompanharem em tempo real. Atualiza sozinho via SSE. */
 export function LivePage() {
@@ -42,8 +41,9 @@ export function LivePage() {
                     <h2>{run.name}</h2>
                   </Link>
                   <p className="muted small">
-                    Plano {run.planName} · build {run.buildVersion || '—'} · {modeLabel[run.mode]}
+                    Plano {run.planName} · build {run.buildVersion || '—'}
                   </p>
+                  <RunPlatforms platforms={run.platforms} />
                 </div>
                 <div className="big-number">
                   {run.progress.done}

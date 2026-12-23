@@ -1,11 +1,4 @@
-import type {
-  ItemPlatform,
-  Platform,
-  Priority,
-  ResultStatus,
-  Role,
-  RunMode,
-} from '@test-hub/shared';
+import type { ItemPlatform, Priority, ResultStatus, Role } from '@test-hub/shared';
 
 export const statusLabel: Record<ResultStatus, string> = {
   not_executed: 'Não executado',
@@ -25,22 +18,16 @@ export const priorityLabel: Record<Priority, string> = {
   lowest: 'Lowest',
 };
 
-export const platformLabel: Record<Platform | ItemPlatform, string> = {
+export const platformLabel: Record<ItemPlatform, string> = {
   android: 'Android',
   ios: 'iOS',
-  both: 'Android + iOS',
-  any: 'Único',
+  any: 'Android + iOS',
 };
 
 export const roleLabel: Record<Role, string> = {
   admin: 'Admin',
   tester: 'Testador',
   viewer: 'Espectador',
-};
-
-export const modeLabel: Record<RunMode, string> = {
-  separate: 'Resultado por plataforma',
-  single: 'Resultado único',
 };
 
 export const caseStatusLabel = {

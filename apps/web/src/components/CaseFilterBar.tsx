@@ -1,8 +1,8 @@
-import { PLATFORMS, PRIORITIES } from '@test-hub/shared';
+import { PRIORITIES } from '@test-hub/shared';
 import { folderOptions, useFolders, useTags, type CaseFilter } from '../hooks';
-import { platformLabel, priorityLabel } from '../labels';
+import { priorityLabel } from '../labels';
 
-/** Busca por ID e título, com filtros de pasta, tag, prioridade e plataforma. */
+/** Busca por ID e título, com filtros de pasta, tag e prioridade. */
 export function CaseFilterBar({
   filter,
   onChange,
@@ -58,17 +58,6 @@ export function CaseFilterBar({
         {PRIORITIES.map((priority) => (
           <option key={priority} value={priority}>
             {priorityLabel[priority]}
-          </option>
-        ))}
-      </select>
-      <select
-        value={filter.platform}
-        onChange={(event) => set({ platform: event.target.value as CaseFilter['platform'] })}
-      >
-        <option value="">Qualquer plataforma</option>
-        {PLATFORMS.filter((p) => p !== 'both').map((platform) => (
-          <option key={platform} value={platform}>
-            {platformLabel[platform]}
           </option>
         ))}
       </select>

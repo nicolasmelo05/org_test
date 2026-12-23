@@ -4,7 +4,7 @@ import { CaseFilterBar } from '../components/CaseFilterBar';
 import { CaseModal } from '../components/CaseModal';
 import { FolderTree } from '../components/FolderTree';
 import { TagManagerModal } from '../components/TagManagerModal';
-import { Empty, PlatformBadge, PriorityBadge, TagChips } from '../components/ui';
+import { Empty, PriorityBadge, TagChips } from '../components/ui';
 import { emptyFilter, folderPath, useCases, useFolders, type CaseFilter } from '../hooks';
 import { caseStatusLabel } from '../labels';
 import { useSession } from '../session';
@@ -53,7 +53,6 @@ export function CasesPage() {
                 <th>ID</th>
                 <th>Título</th>
                 <th>Prioridade</th>
-                <th>Plataforma</th>
                 <th>Tags</th>
                 <th>Pasta</th>
               </tr>
@@ -70,9 +69,6 @@ export function CasesPage() {
                   </td>
                   <td>
                     <PriorityBadge priority={testCase.priority} />
-                  </td>
-                  <td>
-                    <PlatformBadge platform={testCase.platform} />
                   </td>
                   <td>
                     <TagChips tags={testCase.tags} />

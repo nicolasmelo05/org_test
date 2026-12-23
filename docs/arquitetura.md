@@ -14,7 +14,10 @@ Monorepo com npm workspaces: `packages/shared`, `apps/api`, `apps/web`.
 - **Snapshot**: cada item de execução guarda um JSON do TC no momento em que a execução foi
   criada. Editar o TC ou o plano depois não altera execuções passadas.
 - Execuções sobrevivem à exclusão de planos e TCs (`ON DELETE SET NULL`; o nome do plano fica gravado).
-- Modo `separate`: um TC de plataforma `both` vira dois itens (android, ios). Modo `single`: um item.
+- **Plataforma é da execução, não do TC**: cada TC gera um `run_item` por plataforma escolhida, e a
+  interface agrupa os itens pelo código do TC. A plataforma `any` só existe em execuções antigas, de
+  resultado único.
+- **Migração**: `openDb` remove colunas de versões anteriores (`test_cases.platform`, `runs.mode`).
 - Regra de encerramento: `DONE_STATUSES` em `packages/shared`.
 - Zod 4: `.partial()` mantém `.default()`, o que sobrescreveria campos não enviados num PATCH;
   por isso `casePatch` é declarado separadamente, sem defaults.
@@ -27,5 +30,5 @@ os serviços de execução publicam `run-changed`. A interface invalida todas as
 
 ## Qualidade
 
-- Testes: `node --test` + Fastify `inject` (14 testes).
+- Testes: `node --test` + Fastify `inject`.
 - CI (GitHub Actions): format:check, lint, typecheck, test e build.

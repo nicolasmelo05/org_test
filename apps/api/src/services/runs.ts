@@ -1,5 +1,6 @@
 import {
   CASE_HISTORY_VERSIONS,
+  PLATFORMS,
   RESULT_STATUSES,
   formatCaseCode,
   isDone,
@@ -10,11 +11,11 @@ import {
   type ItemPatch,
   type ItemPlatform,
   type LiveBoard,
+  type PlatformProgress,
   type ResultStatus,
   type Run,
   type RunInput,
   type RunItem,
-  type RunMode,
   type RunProgress,
   type RunSummary,
   type StatusCounts,
@@ -34,7 +35,6 @@ interface RunRow {
   plan_name: string;
   name: string;
   build_version: string;
-  mode: RunMode;
   status: 'open' | 'closed';
   created_at: string;
   closed_at: string | null;
@@ -67,13 +67,29 @@ function progressFor(db: Db, runId: number): RunProgress {
   };
 }
 
+const PLATFORM_ORDER: ItemPlatform[] = [...PLATFORMS, 'any'];
+
+function platformsFor(db: Db, runId: number): PlatformProgress[] {
+  const rows = all<{ platform: ItemPlatform; status: ResultStatus; n: number }>(
+    db,
+    'SELECT platform, status, COUNT(*) AS n FROM run_items WHERE run_id = ? GROUP BY platform, status',
+    runId,
+  );
+  const sum = (list: typeof rows) => list.reduce((total, row) => total + row.n, 0);
+  return PLATFORM_ORDER.flatMap((platform) => {
+    const own = rows.filter((row) => row.platform === platform);
+    if (own.length === 0) return [];
+    return [{ platform, total: sum(own), done: sum(own.filter((row) => isDone(row.status))) }];
+  });
+}
+
 const toSummary = (db: Db, row: RunRow): RunSummary => ({
   id: row.id,
   planId: row.plan_id,
   planName: row.plan_name,
   name: row.name,
   buildVersion: row.build_version,
-  mode: row.mode,
+  platforms: platformsFor(db, row.id),
   status: row.status,
   createdBy:
     row.creator_id && row.creator_name ? { id: row.creator_id, name: row.creator_name } : null,
@@ -198,10 +214,9 @@ export function getCaseHistory(db: Db, caseId: number): CaseVersionHistory[] {
     }
   }
 
-  const order: ItemPlatform[] = ['android', 'ios', 'any'];
   return [...versions.values()].map(({ version, byPlatform }) => ({
     version,
-    results: order.flatMap((platform) => {
+    results: PLATFORM_ORDER.flatMap((platform) => {
       const row = byPlatform.get(platform);
       if (!row) return [];
       const { runId, status, executedBy, executedAt, notes, bugRef } = toItem(row);
@@ -271,14 +286,12 @@ interface PlanCaseRow {
   steps: string;
   expected: string;
   priority: CaseSnapshot['priority'];
-  platform: 'android' | 'ios' | 'both';
 }
 
 /**
- * Cria a execução de um plano. Cada TC vira um ou mais itens com uma cópia (snapshot)
- * do texto naquele momento: editar o TC depois não altera execuções já criadas.
- *  - modo "single": um item por TC (resultado único);
- *  - modo "separate": um item por plataforma do TC (Android e/ou iOS).
+ * Cria a execução de um plano. Cada TC vira um item por plataforma escolhida (Android e/ou iOS),
+ * com uma cópia (snapshot) do texto naquele momento: editar o TC depois não altera execuções
+ * já criadas.
  */
 export function createRun(db: Db, input: RunInput, user: User, hub: EventHub): Run {
   const plan = get<{ id: number; name: string }>(
@@ -290,7 +303,7 @@ export function createRun(db: Db, input: RunInput, user: User, hub: EventHub): R
 
   const cases = all<PlanCaseRow>(
     db,
-    `SELECT c.id, c.title, c.scenario, c.preconditions, c.steps, c.expected, c.priority, c.platform
+    `SELECT c.id, c.title, c.scenario, c.preconditions, c.steps, c.expected, c.priority
        FROM plan_cases pc JOIN test_cases c ON c.id = pc.case_id
       WHERE pc.plan_id = ? AND c.status != 'obsolete' ORDER BY pc.position`,
     plan.id,
@@ -301,13 +314,12 @@ export function createRun(db: Db, input: RunInput, user: User, hub: EventHub): R
     const stamp = now();
     const { lastInsertRowid } = exec(
       db,
-      `INSERT INTO runs (plan_id, plan_name, name, build_version, mode, created_by, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO runs (plan_id, plan_name, name, build_version, created_by, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
       plan.id,
       plan.name,
       input.name,
       input.buildVersion,
-      input.mode,
       user.id,
       stamp,
     );
@@ -330,13 +342,7 @@ export function createRun(db: Db, input: RunInput, user: User, hub: EventHub): R
         priority: c.priority,
         tags,
       };
-      const platforms: ItemPlatform[] =
-        input.mode === 'single'
-          ? ['any']
-          : c.platform === 'both'
-            ? ['android', 'ios']
-            : [c.platform];
-      for (const platform of platforms) {
+      for (const platform of PLATFORMS.filter((p) => input.platforms.includes(p))) {
         exec(
           db,
           `INSERT INTO run_items (run_id, case_id, platform, snapshot, position, updated_at)
@@ -430,7 +436,7 @@ export function closeRun(db: Db, runId: number, hub: EventHub): Run {
     const pending = progress.total - progress.done;
     throw new HttpError(
       409,
-      `Ainda faltam ${pending} TC(s) para cumprir: ${progress.counts.not_executed} não executado(s), ` +
+      `Ainda faltam ${pending} resultado(s) para cumprir: ${progress.counts.not_executed} não executado(s), ` +
         `${progress.counts.in_progress} em andamento e ${progress.counts.skipped} pulado(s).`,
     );
   }
