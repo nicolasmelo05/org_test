@@ -11,6 +11,7 @@ import {
 import { api } from '../api';
 import { CaseHistory } from '../components/CaseHistory';
 import { CaseText } from '../components/CaseText';
+import { Paginated } from '../components/Paginated';
 import {
   Empty,
   ErrorNote,
@@ -148,57 +149,61 @@ export function LiveRunPage() {
         {groups.length === 0 ? (
           <Empty>Nenhum teste com esse status.</Empty>
         ) : (
-          <table className="table clickable">
-            <thead>
-              <tr>
-                <th>TC</th>
-                <th>Título</th>
-                <th>Prioridade</th>
-                <th>Resultado por plataforma</th>
-              </tr>
-            </thead>
-            <tbody>
-              {groups.map(({ code, caseId, snapshot, items }) => (
-                <Fragment key={code}>
-                  <tr onClick={() => setOpenCode(openCode === code ? null : code)}>
-                    <td className="mono">{code}</td>
-                    <td>{snapshot.title}</td>
-                    <td>
-                      <PriorityBadge priority={snapshot.priority} />
-                    </td>
-                    <td className="results">
-                      {items.map((item) => (
-                        <div key={item.id} className="result-line">
-                          <PlatformBadge platform={item.platform} />
-                          <StatusBadge status={item.status} />
-                          <span className="muted small">
-                            {item.executedBy
-                              ? `${item.executedBy.name} · ${timeAgo(item.executedAt ?? item.updatedAt)}`
-                              : item.assignee && `atribuído a ${item.assignee.name}`}
-                          </span>
-                        </div>
-                      ))}
-                    </td>
+          <Paginated items={groups} resetKey={filter}>
+            {(rows) => (
+              <table className="table clickable">
+                <thead>
+                  <tr>
+                    <th>TC</th>
+                    <th>Título</th>
+                    <th>Prioridade</th>
+                    <th>Resultado por plataforma</th>
                   </tr>
-                  {openCode === code && (
-                    <tr className="details-row">
-                      <td colSpan={4}>
-                        <div className="details-cols">
-                          <CaseText snapshot={snapshot} />
-                          <div>
-                            {items.map((item) => (
-                              <ItemInfo key={item.id} run={run} item={item} />
-                            ))}
-                          </div>
-                        </div>
-                        {caseId && <CaseHistory caseId={caseId} currentRunId={run.id} />}
-                      </td>
-                    </tr>
-                  )}
-                </Fragment>
-              ))}
-            </tbody>
-          </table>
+                </thead>
+                <tbody>
+                  {rows.map(({ code, caseId, snapshot, items }) => (
+                    <Fragment key={code}>
+                      <tr onClick={() => setOpenCode(openCode === code ? null : code)}>
+                        <td className="mono">{code}</td>
+                        <td>{snapshot.title}</td>
+                        <td>
+                          <PriorityBadge priority={snapshot.priority} />
+                        </td>
+                        <td className="results">
+                          {items.map((item) => (
+                            <div key={item.id} className="result-line">
+                              <PlatformBadge platform={item.platform} />
+                              <StatusBadge status={item.status} />
+                              <span className="muted small">
+                                {item.executedBy
+                                  ? `${item.executedBy.name} · ${timeAgo(item.executedAt ?? item.updatedAt)}`
+                                  : item.assignee && `atribuído a ${item.assignee.name}`}
+                              </span>
+                            </div>
+                          ))}
+                        </td>
+                      </tr>
+                      {openCode === code && (
+                        <tr className="details-row">
+                          <td colSpan={4}>
+                            <div className="details-cols">
+                              <CaseText snapshot={snapshot} />
+                              <div>
+                                {items.map((item) => (
+                                  <ItemInfo key={item.id} run={run} item={item} />
+                                ))}
+                              </div>
+                            </div>
+                            {caseId && <CaseHistory caseId={caseId} currentRunId={run.id} />}
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </Paginated>
         )}
       </section>
     </div>

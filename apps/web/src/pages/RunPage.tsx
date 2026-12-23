@@ -13,6 +13,7 @@ import {
 import { api } from '../api';
 import { CaseHistory } from '../components/CaseHistory';
 import { CaseText } from '../components/CaseText';
+import { Paginated } from '../components/Paginated';
 import {
   Empty,
   ErrorNote,
@@ -327,96 +328,100 @@ export function RunPage() {
         {groups.length === 0 ? (
           <Empty>Nenhum TC com esses filtros.</Empty>
         ) : (
-          <table className="table">
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>Título</th>
-                <th>Prioridade</th>
-                <th>Resultado por plataforma</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {groups.map(({ code, caseId, snapshot, items }) => (
-                <Fragment key={code}>
-                  <tr className={expanded === code ? 'row-open' : ''}>
-                    <td className="mono">{code}</td>
-                    <td>
-                      <button className="link" onClick={() => toggle(code)}>
-                        {snapshot.title}
-                      </button>
-                    </td>
-                    <td>
-                      <PriorityBadge priority={snapshot.priority} />
-                    </td>
-                    <td className="results">
-                      {items.map((item) => (
-                        <div key={item.id} className="result-line">
-                          <PlatformBadge platform={item.platform} />
-                          <StatusBadge status={item.status} />
-                          <span className="muted small">
-                            {item.executedBy ? (
-                              <>
-                                {item.executedBy.name}
-                                <br />
-                                {formatDateTime(item.executedAt)}
-                              </>
-                            ) : (
-                              item.assignee && <>atribuído a {item.assignee.name}</>
-                            )}
-                            {item.notes && <span title={item.notes}> 📝</span>}
-                          </span>
-                          {editable && (
-                            <span className="row-actions quick">
-                              {QUICK_ACTIONS.map((action) => (
-                                <button
-                                  key={action.status}
-                                  className={`btn btn-small ${action.className ?? ''}`}
-                                  title={action.title}
-                                  aria-label={`${action.title ?? action.label}: ${code} ${platformLabel[item.platform]}`}
-                                  disabled={item.status === action.status}
-                                  onClick={() => apply(item, action.status)}
-                                >
-                                  {action.label}
-                                </button>
-                              ))}
-                            </span>
-                          )}
-                        </div>
-                      ))}
-                    </td>
-                    <td className="row-actions">
-                      <button className="btn btn-small" onClick={() => toggle(code)}>
-                        {expanded === code ? 'Fechar' : 'Detalhes'}
-                      </button>
-                    </td>
+          <Paginated items={groups} resetKey={`${statusFilter}|${platformFilter}|${term}`}>
+            {(rows) => (
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Título</th>
+                    <th>Prioridade</th>
+                    <th>Resultado por plataforma</th>
+                    <th />
                   </tr>
-                  {expanded === code && (
-                    <tr className="details-row">
-                      <td colSpan={5}>
-                        <div className="details-cols">
-                          <CaseText snapshot={snapshot} />
-                          <div>
-                            {items.map((item) => (
-                              <ItemPanel
-                                key={item.id}
-                                run={run}
-                                item={item}
-                                editable={editable}
-                                onApply={apply}
-                              />
-                            ))}
-                          </div>
-                        </div>
-                        {caseId && <CaseHistory caseId={caseId} currentRunId={run.id} />}
-                      </td>
-                    </tr>
-                  )}
-                </Fragment>
-              ))}
-            </tbody>
-          </table>
+                </thead>
+                <tbody>
+                  {rows.map(({ code, caseId, snapshot, items }) => (
+                    <Fragment key={code}>
+                      <tr className={expanded === code ? 'row-open' : ''}>
+                        <td className="mono">{code}</td>
+                        <td>
+                          <button className="link" onClick={() => toggle(code)}>
+                            {snapshot.title}
+                          </button>
+                        </td>
+                        <td>
+                          <PriorityBadge priority={snapshot.priority} />
+                        </td>
+                        <td className="results">
+                          {items.map((item) => (
+                            <div key={item.id} className="result-line">
+                              <PlatformBadge platform={item.platform} />
+                              <StatusBadge status={item.status} />
+                              <span className="muted small">
+                                {item.executedBy ? (
+                                  <>
+                                    {item.executedBy.name}
+                                    <br />
+                                    {formatDateTime(item.executedAt)}
+                                  </>
+                                ) : (
+                                  item.assignee && <>atribuído a {item.assignee.name}</>
+                                )}
+                                {item.notes && <span title={item.notes}> 📝</span>}
+                              </span>
+                              {editable && (
+                                <span className="row-actions quick">
+                                  {QUICK_ACTIONS.map((action) => (
+                                    <button
+                                      key={action.status}
+                                      className={`btn btn-small ${action.className ?? ''}`}
+                                      title={action.title}
+                                      aria-label={`${action.title ?? action.label}: ${code} ${platformLabel[item.platform]}`}
+                                      disabled={item.status === action.status}
+                                      onClick={() => apply(item, action.status)}
+                                    >
+                                      {action.label}
+                                    </button>
+                                  ))}
+                                </span>
+                              )}
+                            </div>
+                          ))}
+                        </td>
+                        <td className="row-actions">
+                          <button className="btn btn-small" onClick={() => toggle(code)}>
+                            {expanded === code ? 'Fechar' : 'Detalhes'}
+                          </button>
+                        </td>
+                      </tr>
+                      {expanded === code && (
+                        <tr className="details-row">
+                          <td colSpan={5}>
+                            <div className="details-cols">
+                              <CaseText snapshot={snapshot} />
+                              <div>
+                                {items.map((item) => (
+                                  <ItemPanel
+                                    key={item.id}
+                                    run={run}
+                                    item={item}
+                                    editable={editable}
+                                    onApply={apply}
+                                  />
+                                ))}
+                              </div>
+                            </div>
+                            {caseId && <CaseHistory caseId={caseId} currentRunId={run.id} />}
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </Paginated>
         )}
       </section>
     </div>

@@ -1,16 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { Plan } from '@test-hub/shared';
 import { api } from '../api';
 import { CaseFilterBar } from '../components/CaseFilterBar';
 import { NewRunModal } from '../components/NewRunModal';
+import { Paginated } from '../components/Paginated';
 import { Empty, ErrorNote, PriorityBadge } from '../components/ui';
 import { emptyFilter, useCases, type CaseFilter } from '../hooks';
 import { useSession } from '../session';
 
 export function PlanPage() {
   const id = Number(useParams().id);
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { canWrite } = useSession();
   const [filter, setFilter] = useState<CaseFilter>(emptyFilter);
@@ -43,6 +45,14 @@ export function PlanPage() {
   const available = candidates.filter((c) => !inPlan.has(c.id) && c.status !== 'obsolete');
   const currentIds = plan.cases.map((c) => c.id);
   const add = (ids: number[]) => setCases.mutate([...currentIds, ...ids]);
+  // As mudanças já são salvas na hora; aqui entram os TCs marcados que ainda não foram adicionados.
+  const finish = () => {
+    if (picked.size === 0) navigate('/plans');
+    else
+      setCases.mutate([...currentIds, ...picked], {
+        onSuccess: () => navigate('/plans'),
+      });
+  };
   const toggle = (caseId: number) =>
     setPicked((current) => {
       const next = new Set(current);
@@ -60,10 +70,17 @@ export function PlanPage() {
           </Link>
           <h1>{plan.name}</h1>
         </div>
-        {canWrite && plan.cases.length > 0 && (
-          <button className="btn btn-primary" onClick={() => setRunning(true)}>
-            Iniciar execução
-          </button>
+        {canWrite && (
+          <div className="actions">
+            {plan.cases.length > 0 && (
+              <button className="btn" onClick={() => setRunning(true)}>
+                Iniciar execução
+              </button>
+            )}
+            <button className="btn btn-primary" disabled={setCases.isPending} onClick={finish}>
+              Salvar plano
+            </button>
+          </div>
         )}
       </div>
 
@@ -101,31 +118,35 @@ export function PlanPage() {
           {plan.cases.length === 0 ? (
             <Empty>Nenhum TC ainda. Escolha ao lado, um a um, por pasta ou por filtro.</Empty>
           ) : (
-            <table className="table">
-              <tbody>
-                {plan.cases.map((testCase) => (
-                  <tr key={testCase.id}>
-                    <td className="mono">{testCase.code}</td>
-                    <td>{testCase.title}</td>
-                    <td>
-                      <PriorityBadge priority={testCase.priority} />
-                    </td>
-                    <td className="row-actions">
-                      {canWrite && (
-                        <button
-                          className="btn btn-small"
-                          onClick={() =>
-                            setCases.mutate(currentIds.filter((c) => c !== testCase.id))
-                          }
-                        >
-                          Remover
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <Paginated items={plan.cases}>
+              {(rows) => (
+                <table className="table">
+                  <tbody>
+                    {rows.map((testCase) => (
+                      <tr key={testCase.id}>
+                        <td className="mono">{testCase.code}</td>
+                        <td>{testCase.title}</td>
+                        <td>
+                          <PriorityBadge priority={testCase.priority} />
+                        </td>
+                        <td className="row-actions">
+                          {canWrite && (
+                            <button
+                              className="btn btn-small"
+                              onClick={() =>
+                                setCases.mutate(currentIds.filter((c) => c !== testCase.id))
+                              }
+                            >
+                              Remover
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </Paginated>
           )}
         </section>
 
@@ -152,31 +173,35 @@ export function PlanPage() {
             {available.length === 0 ? (
               <Empty>Nenhum TC disponível com esse filtro.</Empty>
             ) : (
-              <table className="table">
-                <tbody>
-                  {available.map((testCase) => (
-                    <tr
-                      key={testCase.id}
-                      onClick={() => toggle(testCase.id)}
-                      className="clickable-row"
-                    >
-                      <td>
-                        <input
-                          type="checkbox"
-                          checked={picked.has(testCase.id)}
-                          onChange={() => toggle(testCase.id)}
-                          onClick={(e) => e.stopPropagation()}
-                        />
-                      </td>
-                      <td className="mono">{testCase.code}</td>
-                      <td>{testCase.title}</td>
-                      <td>
-                        <PriorityBadge priority={testCase.priority} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <Paginated items={available} resetKey={JSON.stringify(filter)}>
+                {(rows) => (
+                  <table className="table">
+                    <tbody>
+                      {rows.map((testCase) => (
+                        <tr
+                          key={testCase.id}
+                          onClick={() => toggle(testCase.id)}
+                          className="clickable-row"
+                        >
+                          <td>
+                            <input
+                              type="checkbox"
+                              checked={picked.has(testCase.id)}
+                              onChange={() => toggle(testCase.id)}
+                              onClick={(e) => e.stopPropagation()}
+                            />
+                          </td>
+                          <td className="mono">{testCase.code}</td>
+                          <td>{testCase.title}</td>
+                          <td>
+                            <PriorityBadge priority={testCase.priority} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </Paginated>
             )}
           </section>
         )}

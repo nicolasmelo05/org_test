@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import type { Plan, PlanSummary } from '@test-hub/shared';
 import { api } from '../api';
 import { NewRunModal } from '../components/NewRunModal';
+import { Paginated } from '../components/Paginated';
 import { Empty, ErrorNote, Modal } from '../components/ui';
 import { formatDateTime } from '../labels';
 import { useSession } from '../session';
@@ -14,15 +15,17 @@ function NewPlanModal({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const create = useMutation({
-    mutationFn: () => api.post<Plan>('/api/plans', { name, description, caseIds: [] }),
-    onSuccess: (plan) => {
+    mutationFn: (_next: 'close' | 'choose') =>
+      api.post<Plan>('/api/plans', { name, description, caseIds: [] }),
+    onSuccess: (plan, next) => {
       void queryClient.invalidateQueries();
-      navigate(`/plans/${plan.id}`);
+      if (next === 'choose') navigate(`/plans/${plan.id}`);
+      else onClose();
     },
   });
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    create.mutate();
+    create.mutate('choose');
   };
   return (
     <Modal title="Novo plano" onClose={onClose}>
@@ -46,7 +49,17 @@ function NewPlanModal({ onClose }: { onClose: () => void }) {
           <button type="button" className="btn" onClick={onClose}>
             Cancelar
           </button>
-          <button type="submit" className="btn btn-primary">
+          <button
+            type="button"
+            className="btn"
+            disabled={create.isPending}
+            onClick={(e) => {
+              if (e.currentTarget.form?.reportValidity()) create.mutate('close');
+            }}
+          >
+            Só criar
+          </button>
+          <button type="submit" className="btn btn-primary" disabled={create.isPending}>
             Criar e escolher TCs
           </button>
         </footer>
@@ -89,59 +102,63 @@ export function PlansPage() {
       ) : plans.length === 0 ? (
         <Empty>Nenhum plano ainda. Crie o primeiro (por exemplo, Smoke ou Regressão).</Empty>
       ) : (
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Plano</th>
-              <th>TCs</th>
-              <th>Atualizado</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {plans.map((plan) => (
-              <tr key={plan.id}>
-                <td>
-                  <Link to={`/plans/${plan.id}`}>
-                    <strong>{plan.name}</strong>
-                  </Link>
-                  {plan.description && <div className="muted small">{plan.description}</div>}
-                </td>
-                <td>{plan.caseCount}</td>
-                <td className="muted">{formatDateTime(plan.updatedAt)}</td>
-                <td className="row-actions">
-                  {canWrite && plan.caseCount > 0 && (
-                    <button
-                      className="btn btn-small btn-primary"
-                      onClick={() => setRunning(plan.id)}
-                    >
-                      Iniciar execução
-                    </button>
-                  )}
-                  <Link className="btn btn-small" to={`/plans/${plan.id}`}>
-                    {canWrite ? 'Editar' : 'Ver'}
-                  </Link>
-                  {isAdmin && (
-                    <button
-                      className="btn btn-small btn-danger"
-                      onClick={() => {
-                        if (
-                          window.confirm(
-                            `Apagar o plano "${plan.name}"? As execuções já feitas continuam.`,
-                          )
-                        ) {
-                          remove.mutate(plan.id);
-                        }
-                      }}
-                    >
-                      Apagar
-                    </button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <Paginated items={plans}>
+          {(rows) => (
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Plano</th>
+                  <th>TCs</th>
+                  <th>Atualizado</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((plan) => (
+                  <tr key={plan.id}>
+                    <td>
+                      <Link to={`/plans/${plan.id}`}>
+                        <strong>{plan.name}</strong>
+                      </Link>
+                      {plan.description && <div className="muted small">{plan.description}</div>}
+                    </td>
+                    <td>{plan.caseCount}</td>
+                    <td className="muted">{formatDateTime(plan.updatedAt)}</td>
+                    <td className="row-actions">
+                      {canWrite && plan.caseCount > 0 && (
+                        <button
+                          className="btn btn-small btn-primary"
+                          onClick={() => setRunning(plan.id)}
+                        >
+                          Iniciar execução
+                        </button>
+                      )}
+                      <Link className="btn btn-small" to={`/plans/${plan.id}`}>
+                        {canWrite ? 'Editar' : 'Ver'}
+                      </Link>
+                      {isAdmin && (
+                        <button
+                          className="btn btn-small btn-danger"
+                          onClick={() => {
+                            if (
+                              window.confirm(
+                                `Apagar o plano "${plan.name}"? As execuções já feitas continuam.`,
+                              )
+                            ) {
+                              remove.mutate(plan.id);
+                            }
+                          }}
+                        >
+                          Apagar
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </Paginated>
       )}
       {creating && <NewPlanModal onClose={() => setCreating(false)} />}
       {running !== null && <NewRunModal planId={running} onClose={() => setRunning(null)} />}

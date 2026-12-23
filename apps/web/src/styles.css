@@ -860,3 +860,14 @@ fieldset {
 .platform-panel .history {
   margin-top: 10px;
 }
+
+/* Paginação das listas */
+.paginated {
+  scroll-margin-top: 70px;
+}
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 12px;
+}

@@ -4,6 +4,7 @@ import { CaseFilterBar } from '../components/CaseFilterBar';
 import { CaseModal } from '../components/CaseModal';
 import { FolderTree } from '../components/FolderTree';
 import { TagManagerModal } from '../components/TagManagerModal';
+import { Paginated } from '../components/Paginated';
 import { Empty, PriorityBadge, TagChips } from '../components/ui';
 import { emptyFilter, folderPath, useCases, useFolders, type CaseFilter } from '../hooks';
 import { caseStatusLabel } from '../labels';
@@ -47,37 +48,41 @@ export function CasesPage() {
         ) : cases.length === 0 ? (
           <Empty>Nenhum TC encontrado com esses filtros.</Empty>
         ) : (
-          <table className="table clickable">
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>Título</th>
-                <th>Prioridade</th>
-                <th>Tags</th>
-                <th>Pasta</th>
-              </tr>
-            </thead>
-            <tbody>
-              {cases.map((testCase) => (
-                <tr key={testCase.id} onClick={() => setEditing(testCase)}>
-                  <td className="mono">{testCase.code}</td>
-                  <td>
-                    {testCase.title}
-                    {testCase.status !== 'approved' && (
-                      <span className="muted"> · {caseStatusLabel[testCase.status]}</span>
-                    )}
-                  </td>
-                  <td>
-                    <PriorityBadge priority={testCase.priority} />
-                  </td>
-                  <td>
-                    <TagChips tags={testCase.tags} />
-                  </td>
-                  <td className="muted">{folderPath(folders, testCase.folderId) || '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <Paginated items={cases} resetKey={JSON.stringify(filter)}>
+            {(rows) => (
+              <table className="table clickable">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Título</th>
+                    <th>Prioridade</th>
+                    <th>Tags</th>
+                    <th>Pasta</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((testCase) => (
+                    <tr key={testCase.id} onClick={() => setEditing(testCase)}>
+                      <td className="mono">{testCase.code}</td>
+                      <td>
+                        {testCase.title}
+                        {testCase.status !== 'approved' && (
+                          <span className="muted"> · {caseStatusLabel[testCase.status]}</span>
+                        )}
+                      </td>
+                      <td>
+                        <PriorityBadge priority={testCase.priority} />
+                      </td>
+                      <td>
+                        <TagChips tags={testCase.tags} />
+                      </td>
+                      <td className="muted">{folderPath(folders, testCase.folderId) || '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </Paginated>
         )}
       </section>
 
